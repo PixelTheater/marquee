@@ -1,0 +1,520 @@
+<title>marquee</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Doto:wght@700;900&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: one reading column; every LED picture sits on a dark "board" plate (the same in both themes),
+   galleries of plates in wrapping grids, reference tables in their own scrollers. */
+:root {
+  --bg: #eceef1;
+  --surface: #f8f9fa;
+  --fg: #16181b;
+  --muted: #5b616a;
+  --line: #d3d7dc;
+  --accent: #c24c00;           /* LED orange, deepened to read as text on light */
+  --accent-soft: #f6e3d6;
+  --led: #ff6e00;
+  --board: #0a0a0b;
+  --board-edge: #26272b;
+  --board-text: #b7b2ab;
+  --code-bg: #e2e5e9;
+  --font-display: "Doto", "IBM Plex Mono", ui-monospace, monospace;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --step-0: 1rem;
+  --step-1: 1.25rem;
+  --step-2: 1.6rem;
+  --step-3: 2.4rem;
+  --step-4: clamp(3rem, 9vw, 5.5rem);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111214; --surface: #18191c; --fg: #e9e7e3; --muted: #9a9fa7; --line: #2b2d32;
+    --accent: #ff8a33; --accent-soft: #2c1d12; --code-bg: #212328; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111214; --surface: #18191c; --fg: #e9e7e3; --muted: #9a9fa7; --line: #2b2d32;
+  --accent: #ff8a33; --accent-soft: #2c1d12; --code-bg: #212328; color-scheme: dark;
+}
+
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.6; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 2.5rem 4rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { text-wrap: balance; margin: 0; }
+h2 { font-family: var(--font-display); font-weight: 900; font-size: var(--step-3); line-height: 1.05; letter-spacing: 0.01em; color: var(--fg); }
+h3 { font-size: var(--step-0); font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible, button:focus-visible, select:focus-visible, input:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code, .mono { font-family: var(--font-mono); font-size: 0.9em; }
+:not(pre) > code { background: var(--code-bg); padding: 0.08em 0.35em; border-radius: 4px; }
+pre { margin: 0; background: var(--code-bg); border-radius: 8px; padding: 1rem 1.1rem; overflow-x: auto; font-size: 0.85rem; line-height: 1.55; }
+.eyebrow { font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+
+/* Hero */
+.hero { display: grid; gap: 1.4rem; padding-bottom: 2.5rem; border-bottom: 1px solid var(--line); }
+.hero h1 { font-family: var(--font-display); font-weight: 900; font-size: var(--step-4); line-height: 0.9; color: var(--accent); }
+.hero .lede { font-size: var(--step-1); max-width: 54ch; line-height: 1.5; }
+.facts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; color: var(--muted); font-size: 0.9rem; }
+.facts span b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+nav.toc a { text-decoration: none; color: var(--fg); border: 1px solid var(--line); border-radius: 999px; padding: 0.2rem 0.75rem; font-size: 0.85rem; background: var(--surface); }
+nav.toc a:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Board plates: an LED picture on its board */
+.board { background: var(--board); border: 1px solid var(--board-edge); border-radius: 10px; padding: 14px; display: grid; gap: 10px; min-width: 0; }
+.board img, .board canvas { display: block; width: 100%; max-width: 100%; height: auto; image-rendering: pixelated; border-radius: 3px; }
+.board figcaption { color: var(--board-text); font-size: 0.82rem; line-height: 1.45; display: grid; gap: 2px; }
+.board figcaption b { color: #f2ede6; font-weight: 600; font-family: var(--font-mono); font-size: 0.88rem; }
+.board figcaption code { background: #1d1e21; color: #f0b27f; }
+figure { margin: 0; }
+
+section { display: grid; gap: 1.25rem; padding-block: 3rem 0; scroll-margin-top: 1rem; }
+.intro { display: grid; gap: 0.75rem; }
+.grid { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); }
+.grid.wide { grid-template-columns: repeat(auto-fill, minmax(min(100%, 480px), 1fr)); }
+
+/* Pipeline */
+.flow { display: flex; flex-wrap: wrap; align-items: stretch; gap: 8px; }
+.flow .stage { flex: 1 1 150px; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.7rem 0.8rem; display: grid; gap: 0.2rem; align-content: start; }
+.flow .stage b { font-family: var(--font-mono); font-size: 0.9rem; color: var(--accent); }
+.flow .stage span { font-size: 0.85rem; color: var(--muted); line-height: 1.45; }
+.flow .arrow { align-self: center; color: var(--muted); font-family: var(--font-mono); }
+.flow .stage.hw { border-style: dashed; }
+@media (max-width: 640px) { .flow .arrow { display: none; } }
+
+/* Tables */
+.table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.9rem; }
+th, td { text-align: left; padding: 0.55rem 0.8rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.75rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+tr:last-child td { border-bottom: 0; }
+td.tag { white-space: nowrap; font-family: var(--font-mono); font-size: 0.85rem; color: var(--accent); }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* Fonts */
+.font-card { display: grid; gap: 0.6rem; }
+.font-head { display: flex; flex-wrap: wrap; gap: 0.25rem 0.75rem; align-items: baseline; }
+.font-head h3 { font-family: var(--font-mono); font-size: 1.05rem; }
+.font-head .size { color: var(--accent); font-family: var(--font-mono); font-size: 0.9rem; }
+.font-head .meta { color: var(--muted); font-size: 0.85rem; }
+.tester { background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1rem; display: grid; gap: 0.8rem; }
+.tester .controls { display: flex; flex-wrap: wrap; gap: 0.6rem; align-items: end; }
+.tester label { display: grid; gap: 0.2rem; font-size: 0.8rem; color: var(--muted); }
+.tester input[type=text] { font: inherit; font-family: var(--font-mono); font-size: 0.95rem; padding: 0.45rem 0.6rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); width: min(28rem, 100%); }
+.tester select { font: inherit; font-size: 0.9rem; padding: 0.42rem 0.5rem; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); color: var(--fg); }
+.tester .note { font-size: 0.82rem; color: var(--muted); }
+
+/* Status lists */
+.cols { display: grid; gap: 1rem 2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); }
+.cols > div { min-width: 0; display: grid; gap: 0.5rem; align-content: start; }
+ul.tight { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; }
+ul.tight li { max-width: 62ch; }
+.pill { display: inline-block; font-size: 0.75rem; font-weight: 600; letter-spacing: 0.04em; padding: 0.1rem 0.55rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); }
+.pill.ok { background: color-mix(in srgb, #2f9e5a 18%, transparent); color: #2f9e5a; }
+footer { margin-top: 3.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85rem; display: grid; gap: 0.4rem; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+html { scroll-behavior: smooth; }
+</style>
+
+<div class="wrap">
+
+<header class="hero">
+  <div class="eyebrow">PixelTheater · shared library · C++17 · MIT</div>
+  <h1>marquee</h1>
+  <p class="lede">Fonts, markup, scrolling, transitions and animations for LED character displays. It draws each frame into a canvas and never touches hardware or a clock, so the same code runs on an RP2350, an ESP32, in the tests and in the desktop preview that made every picture on this page.</p>
+  <figure class="board">
+    <img src="gifs/hero.gif" alt="Two 5x7 modules: 'marquee' flips in letter by letter, 'text for LED signs' is typed behind a cursor, then 'fonts transitions' slides up with sparkle" width="642" height="42">
+    <figcaption>Two 5×7 modules on the Pico carrier, 18 cells: <code>{tr:flip}</code>, then <code>{tr:type}</code>, then <code>{tr:slide-up}</code> with <code>{fx:sparkle}</code>.</figcaption>
+  </figure>
+  <div class="facts">
+    <span><b>5</b> fonts</span><span><b>10</b> transitions</span><span><b>5</b> effects</span><span><b>7</b> animations</span><span><b>3</b> ways to show text</span><span><b>48</b> tests passing</span>
+  </div>
+  <nav class="toc" aria-label="Sections">
+    <a href="#how">How it fits</a><a href="#displays">Displays</a><a href="#fonts">Fonts</a><a href="#markup">Markup</a><a href="#modes">Modes</a><a href="#transitions">Transitions</a><a href="#effects">Effects</a><a href="#animations">Animations</a><a href="#sign">The RP2354 sign</a><a href="#origins">Where it came from</a>
+  </nav>
+</header>
+
+<section id="how">
+  <div class="intro">
+    <div class="eyebrow">How it fits</div>
+    <h2>Text in, frames out</h2>
+    <p>A message is a string of markup. The player turns it into a frame for whatever time you give it. Your driver shows the frame. Nothing in marquee waits, reads a clock or knows what LEDs it drives.</p>
+  </div>
+  <div class="flow" role="list">
+    <div class="stage" role="listitem"><b>Markup</b><span>Text with <code>{tags}</code> for brightness, colour, fonts, effects, pauses, pages.</span></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="stage" role="listitem"><b>Message</b><span>Styled characters split into sections, each with its mode and transition.</span></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="stage" role="listitem"><b>Player</b><span>Pages, scroll or step; transitions between screens; effects; animations.</span></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="stage" role="listitem"><b>Canvas</b><span>Virtual pixels, the gaps between cells included, brightness applied.</span></div>
+    <div class="arrow" aria-hidden="true">→</div>
+    <div class="stage hw" role="listitem"><b>Your driver</b><span>TM5020A scan, WS2812, IS31FL3737: maps pixels to LEDs.</span></div>
+  </div>
+  <pre><code>marquee::Geometry geometry{5, 7, 1, 0, 9, 1};   // 9 cells of 5x7, one unlit column between them
+marquee::Player player(geometry);
+marquee::Canvas canvas(geometry);
+
+player.play("{tr:flip}Hello {b}WORLD{/b}{page}{mode:scroll}and a line that scrolls by", millis());
+
+void loop() {
+  player.update(millis(), canvas);   // draws the frame for this moment
+  my_driver.show(canvas);            // yours: map canvas pixels to LEDs
+  if (player.done()) player.play(next_message(), millis());
+}</code></pre>
+</section>
+
+<section id="displays">
+  <div class="intro">
+    <div class="eyebrow">Displays</div>
+    <h2>Any grid of cells</h2>
+    <p>A <code>Geometry</code> is cells of a fixed size with unlit gaps between them: <code>{cell_w, cell_h, gap_x, gap_y, cols, rows}</code>. Drawing happens in virtual pixels that include the gaps, so text scrolls at an even pace across the gap between characters, as it would on a sign with LEDs there. The same messages run on all of these.</p>
+  </div>
+  <div class="grid wide">
+    <figure class="board"><img src="gifs/disp-sign.gif" alt="One 5x7 module showing 'one 5x7' then 'module'" loading="lazy" width="318" height="42"><figcaption><b>RP2354 5×7 module</b><span><code>{5, 7, 1, 0, 9, 1}</code>: 9 characters, one LED-less column between them. Font: classic.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/disp-sign2.gif" alt="Two modules scrolling a sentence" loading="lazy" width="642" height="42"><figcaption><b>Two modules chained</b><span><code>{5, 7, 1, 0, 18, 1}</code>: the Pico carrier with a module on each port.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/disp-6x8.gif" alt="A 6x8 module showing '6x8 cell' and typed 'gjpqy fit' with full descenders" loading="lazy" width="336" height="48"><figcaption><b>6×8 module</b><span><code>{6, 8, 1, 0, 8, 1}</code>: the planned variant. Font: classic8, with descenders in the 8th row.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/disp-retrotext.gif" alt="RetroText geometry scrolling in the modern 4x6 font with caps emphasis" loading="lazy" width="432" height="36"><figcaption><b>RetroText, three boards</b><span><code>{4, 6, 0, 0, 18, 1}</code>: the earlier IS31FL3737 sign. Font: modern 4×6.</span></figcaption></figure>
+    <figure class="board" style="grid-column: 1 / -1"><img src="gifs/disp-rgb32.gif" alt="RGB-message-block geometry in colour: red, cyan and yellow words, then a rainbow" loading="lazy" width="960" height="42"><figcaption><b>RGB-message-block</b><span><code>{5, 7, 0, 0, 32, 1}</code>: 32 WS2812 cells. A canvas pixel is an <code>Rgb</code> with its brightness applied; single-colour displays show its brightest channel.</span></figcaption></figure>
+  </div>
+</section>
+
+<section id="fonts">
+  <div class="intro">
+    <div class="eyebrow">Fonts</div>
+    <h2>Five fonts, one format</h2>
+    <p>Every font is a bitmap up to 8 pixels wide, stored as one byte per row with bit 7 the leftmost pixel, and edited as <code>0b…</code> rows in <code>src/marquee/fonts/</code>. Characters are looked up by Unicode code point. A character the font lacks comes from the icons font, then as its unaccented letter (É as E), then as <code>?</code>. The specimens below are drawn from the library's own data.</p>
+  </div>
+
+  <div class="tester" aria-labelledby="tester-title">
+    <h3 id="tester-title">Try it</h3>
+    <div class="controls">
+      <label for="t-text">Text<input id="t-text" type="text" value="Café ♪ 21°C" maxlength="40" spellcheck="false"></label>
+      <label for="t-font">Font<select id="t-font"><option value="classic">classic 5×7</option><option value="classic8">classic8 5×8</option><option value="modern">modern 4×6</option><option value="retro">retro 4×6</option></select></label>
+      <label for="t-disp">Display<select id="t-disp"><option value="sign">one 5×7 module</option><option value="sign2">two modules</option><option value="6x8">6×8 module</option><option value="retrotext">RetroText 4×6</option></select></label>
+    </div>
+    <figure class="board"><canvas id="t-canvas" width="642" height="42" aria-label="The text drawn as LEDs"></canvas></figure>
+    <p class="note" id="t-note">Shows the first screen, one character per cell, the way the player lays out a page.</p>
+  </div>
+
+  <div class="grid wide" id="specimens">
+    <div class="font-card" data-font="classic"><div class="font-head"><h3>classic</h3><span class="size">5×7</span><span class="meta">code page 437 · 256 glyphs · Adafruit GFX glcdfont.c, BSD</span></div><figure class="board"><canvas aria-label="classic font specimen"></canvas><figcaption><span>The character-LCD font, fitted to 7 rows: g p q y and comma are raised one row; 38 block and box-drawing glyphs lose their bottom row. The default font.</span></figcaption></figure></div>
+    <div class="font-card" data-font="classic8"><div class="font-head"><h3>classic8</h3><span class="size">5×8</span><span class="meta">code page 437 · 256 glyphs · Adafruit GFX, BSD</span></div><figure class="board"><canvas aria-label="classic8 font specimen"></canvas><figcaption><span>The same glyphs with descenders in an 8th row, for the 6×8 module.</span></figcaption></figure></div>
+    <div class="font-card" data-font="modern"><div class="font-head"><h3>modern</h3><span class="size">4×6</span><span class="meta">ASCII + 27 extras · radio-retrofit-asc-tuner c44f17d, after filmote/Font4x6 (BSD-3)</span></div><figure class="board"><canvas aria-label="modern font specimen"></canvas><figcaption><span>Uses the full cell height. Media icons and accented lowercase, reached through the UTF-8 map.</span></figcaption></figure></div>
+    <div class="font-card" data-font="retro"><div class="font-head"><h3>retro</h3><span class="size">4×6</span><span class="meta">ASCII · retrotext 56046f3; drawn by roseumteam, MIT via ninakali/flourish-pc</span></div><figure class="board"><canvas aria-label="retro font specimen"></canvas><figcaption><span>Arduboy style, with descenders.</span></figcaption></figure></div>
+    <div class="font-card" data-font="icons"><div class="font-head"><h3>icons</h3><span class="size">4×6</span><span class="meta">12 symbols · radio-retrofit-asc-tuner 537fd5c, MIT</span></div><figure class="board"><canvas aria-label="icons font specimen"></canvas><figcaption><span>Media and music symbols by code point only. The fallback font, so <code>{icon:rew}</code> works in every font.</span></figcaption></figure></div>
+    <figure class="board"><img src="gifs/fonts-demo.gif" alt="classic, modern and retro font names, then icons" loading="lazy" width="318" height="42"><figcaption><b>On the module</b><span><code>{font:modern}</code>, <code>{font:retro}</code> and <code>{icon:note}</code><code>{icon:heart}</code>… on a 5×7 module. 4×6 glyphs sit at the top left of the cell.</span></figcaption></figure>
+  </div>
+</section>
+
+<section id="markup">
+  <div class="intro">
+    <div class="eyebrow">Markup</div>
+    <h2>Options inside the text</h2>
+    <p>A newline or <code>{page}</code> starts a new section, which inherits the settings of the one before, so tags at the start apply to the whole message. A tag that isn't understood stays in the text as typed and shows up in <code>message.warnings</code>. Apps add their own tags, such as <code>{time}</code>.</p>
+  </div>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Tag</th><th>Kind</th><th>Does</th></tr></thead>
+      <tbody>
+        <tr><td class="tag">{b} {b:dim} {b:40}</td><td>span</td><td>Brightness: bright (the default for <code>{b}</code>), normal, dim, faint or 0–255.</td></tr>
+        <tr><td class="tag">{c:orange} {c:#ff8000}</td><td>span</td><td>Colour, by name or <code>#rgb</code> / <code>#rrggbb</code>.</td></tr>
+        <tr><td class="tag">{font:retro}</td><td>span</td><td>Font: classic, classic8, modern, retro, icons, or one you registered.</td></tr>
+        <tr><td class="tag">{fx:blink}</td><td>span</td><td>Effect: blink, pulse, sparkle, rainbow.</td></tr>
+        <tr><td class="tag">{inv}</td><td>span</td><td>A lit cell with a dark character.</td></tr>
+        <tr><td class="tag">{/b} {/}</td><td>close</td><td>Closes a span, and any span opened inside it.</td></tr>
+        <tr><td class="tag">{pause:2s}</td><td>in text</td><td>Stops a scroll once the text before it is on the display; on a page, adds to its time.</td></tr>
+        <tr><td class="tag">{icon:note}</td><td>in text</td><td>One of 30 named symbols: play, pause, heart, star, degree, sun…</td></tr>
+        <tr><td class="tag">{anim:meteor:5s}</td><td>in text</td><td>An animation, as a section of its own.</td></tr>
+        <tr><td class="tag">{page}</td><td>in text</td><td>Page break. A newline does the same.</td></tr>
+        <tr><td class="tag">{mode:scroll}</td><td>section</td><td>pages (the default), scroll or step.</td></tr>
+        <tr><td class="tag">{scroll:fit}</td><td>section</td><td>through (in from the right, out past the left) or fit (flush left to flush right, holding at both ends).</td></tr>
+        <tr><td class="tag">{speed:8}</td><td>section</td><td>Characters per second: scroll speed, step rate and the reading speed that sets page time.</td></tr>
+        <tr><td class="tag">{hold:3s}</td><td>section</td><td>Time per page; otherwise from the reading speed, at least 1.5 s.</td></tr>
+        <tr><td class="tag">{align:center}</td><td>section</td><td>left, center or right, for pages.</td></tr>
+        <tr><td class="tag">{tr:slide-up:300ms}</td><td>section</td><td>The transition into each page or into the scroll, with an optional duration.</td></tr>
+        <tr><td class="tag">{emph:caps}</td><td>section</td><td>RetroText's rule: ALL-CAPS words bright, numbers normal, other words dim.</td></tr>
+        <tr><td class="tag">{{ }}</td><td>literal</td><td>A <code>{</code> or <code>}</code>.</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <figure class="board">
+    <img src="gifs/fx-emph.gif" alt="A scrolling sentence where NEW and SIGN are bright, 42 is normal and the rest dim" loading="lazy" width="642" height="42">
+    <figcaption><code>{mode:scroll}{speed:8}{emph:caps}The NEW price is 42 today, says the SIGN</code></figcaption>
+  </figure>
+</section>
+
+<section id="modes">
+  <div class="intro">
+    <div class="eyebrow">Modes</div>
+    <h2>Pages, scroll, step</h2>
+    <p>Three ways to show a section, from retrotext's SMOOTH, CHARACTER and STATIC. Pages word-wrap to the display (RGB-message-block's word wrap) and hold for the time it takes to read them. Scroll timing is a pure function of time, so pauses land exactly and a frame never depends on the frame rate.</p>
+  </div>
+  <div class="grid">
+    <figure class="board"><img src="gifs/mode-pages.gif" alt="A sentence shown as word-wrapped pages" loading="lazy" width="318" height="42"><figcaption><b>pages</b><span>Wrapped at word boundaries, one page at a time. The default.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/mode-scroll.gif" alt="Smooth pixel scroll" loading="lazy" width="318" height="42"><figcaption><b>scroll</b><span><code>{mode:scroll}</code>: a virtual pixel at a time, in from the right and out past the left.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/mode-step.gif" alt="Scrolling a cell at a time" loading="lazy" width="318" height="42"><figcaption><b>step</b><span><code>{mode:step}</code>: a whole cell at a time.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/mode-fit.gif" alt="Text starts flush left, scrolls its overflow, holds at the end" loading="lazy" width="318" height="42"><figcaption><b>scroll:fit</b><span>Starts flush left, scrolls only the overflow, holds at both ends.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/mode-pause.gif" alt="A scroll that stops for a moment mid-sentence" loading="lazy" width="318" height="42"><figcaption><b>{pause:1.5s}</b><span>The scroll stops once "Scroll, then" is fully on the display.</span></figcaption></figure>
+  </div>
+</section>
+
+<section id="transitions">
+  <div class="intro">
+    <div class="eyebrow">Transitions</div>
+    <h2>Ten ways in</h2>
+    <p>A transition only draws: given the old frame, the new frame and the progress <code>t</code> from 0 to 1, it fills the output. It keeps no state, so every transition works with every kind of content, and each is tested at 0 and at 1. Each example below brings in <b>HELLO</b> from dark, then <b>world</b>.</p>
+  </div>
+  <div class="grid">
+    <figure class="board"><img src="gifs/tr-flip.gif" alt="flip transition" loading="lazy" width="318" height="42"><figcaption><b>flip</b><span>Each cell spins through letters before landing, left to right, like a split-flap board. 1.2 s.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/tr-type.gif" alt="type transition" loading="lazy" width="318" height="42"><figcaption><b>type</b><span>Typed a cell at a time behind a cursor, which then blinks. RGB-message-block's cursor wipe. 1.2 s + 40 ms a cell.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/tr-slide-up.gif" alt="slide-up transition" loading="lazy" width="318" height="42"><figcaption><b>slide-up</b><span>RGB-message-block's line slide, with two blank rows between old and new. 360 ms.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/tr-slide-down.gif" alt="slide-down transition" loading="lazy" width="318" height="42"><figcaption><b>slide-down</b><span>The same, downwards. 360 ms.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/tr-slide-left.gif" alt="slide-left transition" loading="lazy" width="318" height="42"><figcaption><b>slide-left</b><span>The new screen pushes the old one out by a whole display, so the cells line up at the end. 450 ms.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/tr-slide-right.gif" alt="slide-right transition" loading="lazy" width="318" height="42"><figcaption><b>slide-right</b><span>The same, to the right. 450 ms.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/tr-dissolve.gif" alt="dissolve transition" loading="lazy" width="318" height="42"><figcaption><b>dissolve</b><span>Each pixel switches at its own random moment, the same on every run. 700 ms.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/tr-wipe.gif" alt="wipe transition" loading="lazy" width="318" height="42"><figcaption><b>wipe</b><span>A bright edge sweeps left to right. 400 ms.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/tr-fade.gif" alt="fade transition" loading="lazy" width="318" height="42"><figcaption><b>fade</b><span>Down to dark, then up. 600 ms.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/tr-cut.gif" alt="cut transition" loading="lazy" width="318" height="42"><figcaption><b>cut</b><span>Switches at once. The default.</span></figcaption></figure>
+  </div>
+</section>
+
+<section id="effects">
+  <div class="intro">
+    <div class="eyebrow">Effects and brightness</div>
+    <h2>Per character, from markup</h2>
+    <p>Styles belong to characters, so one message can mix brightness, colour, effects and fonts. RGB-message-block had one colour mode for the whole message. On a single-colour display, <code>set_monochrome(true)</code> turns colour-only effects into brightness.</p>
+  </div>
+  <div class="grid">
+    <figure class="board"><img src="gifs/fx-blink.gif" alt="ALERT blinking" loading="lazy" width="318" height="42"><figcaption><b>{fx:blink}</b><span>On 500 ms, off 300 ms.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/fx-pulse.gif" alt="glow pulsing" loading="lazy" width="318" height="42"><figcaption><b>{fx:pulse}</b><span>Breathes between 30 and 100 % every 1.2 s.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/fx-sparkle.gif" alt="sparkle" loading="lazy" width="318" height="42"><figcaption><b>{fx:sparkle}</b><span>Random pixels of the characters flare.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/fx-rainbow.gif" alt="rainbow as a brightness wave on one colour" loading="lazy" width="318" height="42"><figcaption><b>{fx:rainbow}</b><span>On the orange module: a travelling brightness wave.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/fx-invert.gif" alt="inverted cells" loading="lazy" width="318" height="42"><figcaption><b>{inv}</b><span>Lit cells, dark characters.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/fx-levels.gif" alt="ON bright and dim text" loading="lazy" width="318" height="42"><figcaption><b>{b} {b:dim}</b><span>Named levels: bright 255, normal 160, dim 64, faint 24. The driver applies gamma.</span></figcaption></figure>
+    <figure class="board" style="grid-column: 1 / -1"><img src="gifs/fx-rainbow-rgb.gif" alt="rainbow colours on 32 RGB cells" loading="lazy" width="960" height="42"><figcaption><b>{fx:rainbow} on colour LEDs</b><span>The hue runs across the display and moves with time.</span></figcaption></figure>
+  </div>
+</section>
+
+<section id="animations">
+  <div class="intro">
+    <div class="eyebrow">Animations</div>
+    <h2>Whole-display scenes</h2>
+    <p>Animations keep state, so the player makes a fresh one each time. They step their simulation in fixed time slices with a seeded random generator: the same frames on every board and in the preview. <code>{anim:name:duration}</code> puts one in a message; a playlist can mix them with text.</p>
+  </div>
+  <div class="grid wide">
+    <figure class="board"><img src="gifs/anim-meteor.gif" alt="meteors with trails over drifting stars" loading="lazy" width="642" height="42"><figcaption><b>meteor</b><span>From retrotext: meteors with fading trails over stars drifting at two speeds. 10 s by default.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/anim-space-mono.gif" alt="space flight in one colour" loading="lazy" width="642" height="42"><figcaption><b>space</b><span>From RGB-message-block: twinkling parallax stars, comets, planets and now and then a ship. 15 s.</span></figcaption></figure>
+    <figure class="board" style="grid-column: 1 / -1"><img src="gifs/anim-space.gif" alt="space flight in colour on 32 RGB cells" loading="lazy" width="960" height="42"><figcaption><b>space, in colour</b><span>The same scene on RGB-message-block's geometry.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/anim-test-cells.gif" alt="one cell lit at a time" loading="lazy" width="318" height="42"><figcaption><b>test-cells</b><span>One cell at a time, left to right: shows the module order and direction.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/anim-test-cols.gif" alt="one LED column at a time" loading="lazy" width="318" height="42"><figcaption><b>test-cols</b><span>One LED column at a time, skipping the gaps: checks the column wiring. Also <code>test-rows</code>.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/anim-test-levels.gif" alt="a brightness ramp" loading="lazy" width="318" height="42"><figcaption><b>test-levels</b><span>Dark on the left to full on the right: checks the bit-planes and gamma. Also <code>test-fill</code>, every LED on.</span></figcaption></figure>
+  </div>
+</section>
+
+<section id="sign">
+  <div class="intro">
+    <div class="eyebrow">rp2354-message-sign-fw</div>
+    <h2>The RP2354 sign</h2>
+    <p>The first project on marquee: a Raspberry Pi Pico 2 on the Pico carrier v1.1, driving one or two 5×7 modules (315 orange 0402 LEDs each, three TM5020A column drivers, a 74AHC595 for the rows). The firmware is the hardware side only; all the text work above is marquee.</p>
+    <p><span class="pill ok">builds · 19 tests pass</span> <span class="pill">not yet run on hardware</span></p>
+  </div>
+  <div class="cols">
+    <div>
+      <h3>Scan</h3>
+      <ul class="tight">
+        <li>Two PIO state machines: one shifts a bit-plane to four ports at 12.5 MHz, the other pulses LE and holds OE low for the plane's time.</li>
+        <li>They hand off through two IRQ flags, so the next plane shifts while this one is lit but never before its latch.</li>
+        <li>Four DMA channels loop the frame with no CPU. New pictures are double-buffered.</li>
+        <li>Row by row, planes in the order 0, 2, 3, 4, 5, 6, 7, 1, with 2.5 µs and 3.5 µs of blanking at each row change (D1/D3).</li>
+        <li>About 530 Hz refresh at a 1 µs LSB, 2.6 kHz at 100 ns.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Ports and power</h3>
+      <ul class="tight">
+        <li>PORT_EN_N stays high until BUS_SENSE has held 4.5 V for 200 ms. USB power alone never turns the ports on.</li>
+        <li>A 2 kHz timer turns them off below 4.4 V, whatever the main loop is doing.</li>
+        <li>PSENSE read once a second with the ports Hi-Z, with the input buffer on only for the read (RP2350 A2 erratum E9). A live port going dark is a fault.</li>
+        <li>Brightness ramps up, backs off on a sagging bus, and is capped at 1.1 A per port from a current estimate.</li>
+        <li>A blank frame before OE first goes low, and a 1 s watchdog.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Control</h3>
+      <ul class="tight">
+        <li>USB serial: <code>msg</code>, <code>add</code>, <code>bright</code>, <code>test</code>, <code>layout</code>, <code>mirror</code>, <code>lsb</code>, <code>cap</code>, <code>ports</code>, <code>status</code>.</li>
+        <li>BOOTSEL: short press for the next message, long press for the test patterns.</li>
+        <li>The layout comes from PSENSE at boot: one module per present port.</li>
+        <li>The demo plays retrotext's messages the way retrotext did, between transitions and animations.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Waiting for the boards</h3>
+      <ul class="tight">
+        <li>Column and row direction (<code>mirror</code> is there in case), and which port drives which module.</li>
+        <li>The scan timing over the cables, and ghosting at row changes.</li>
+        <li>BUS_SENSE and PSENSE readings against a meter.</li>
+        <li>The current estimate, refresh and flicker.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<section id="origins">
+  <div class="intro">
+    <div class="eyebrow">Where it came from</div>
+    <h2>Three projects, one library</h2>
+    <p>marquee gathers the text handling from earlier work and changes how it fits together.</p>
+  </div>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>From</th><th>Commit</th><th>What came over</th><th>Now</th></tr></thead>
+      <tbody>
+        <tr><td>PixelTheater/retrotext</td><td class="num mono">56046f3</td><td>Retro 4×6 font; SMOOTH, CHARACTER and STATIC scrolling; highlight spans; the caps-brightness rule; meteors; the demo messages.</td><td><code>scroll</code>, <code>step</code>, <code>pages</code>; markup spans; <code>{emph:caps}</code>; <code>meteor</code></td></tr>
+        <tr><td>PixelTheater/RGB-message-block</td><td class="num mono">57adc3d</td><td>Line slide, cursor wipe, word wrapping into lines, the space animation, stories.</td><td><code>slide-up</code>, <code>type</code>, pages, <code>space</code>, <code>Playlist</code></td></tr>
+        <tr><td>somebox/radio-retrofit-asc-tuner</td><td class="num mono">c44f17d · 537fd5c</td><td>Modern 4×6 font with media icons, accents and a UTF-8 map; the icon font; the first <code>&lt;f:m&gt;</code> markup.</td><td><code>modern</code>, <code>icons</code>, fallback and accent folding</td></tr>
+        <tr><td>Adafruit GFX Library</td><td class="num mono">8cbe21c</td><td>The classic 5×7 font, BSD.</td><td><code>classic</code>, <code>classic8</code></td></tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="cols">
+    <div>
+      <h3>What changed</h3>
+      <ul class="tight">
+        <li>Transitions only draw. They no longer own the story, timing, colour, wrapping, <code>FastLED.show()</code> and <code>delay()</code>.</li>
+        <li>Time is passed in, so nothing blocks and every frame can be tested.</li>
+        <li>Styles belong to characters, set by markup, instead of one global colour mode.</li>
+        <li>Any number of cells and rows, with real gaps between cells.</li>
+        <li>One canvas for colour and single-colour displays.</li>
+        <li>The Matrix Orbital 5×7 table has no stated licence, so the public library uses Adafruit's classic font instead.</li>
+      </ul>
+    </div>
+    <div>
+      <h3>Repos and commands</h3>
+      <ul class="tight">
+        <li><code>marquee</code>: the library, MIT.</li>
+        <li><code>rp2354-message-sign-fw</code>: the sign firmware, not yet published.</li>
+        <li><code>pio test -e native</code> in either repo runs its tests.</li>
+        <li><code>pio run -e preview</code> in marquee builds the preview: <code>program --display sign2 --out x.gif "markup"</code>, or <code>--ansi</code> to watch it in the terminal.</li>
+        <li><code>docs/build.sh</code> in marquee rebuilds this page's GIFs and font data.</li>
+      </ul>
+    </div>
+  </div>
+</section>
+
+<footer>
+  <span>Every animation on this page is a GIF from marquee's desktop preview, rendered from the library's own code. The font specimens and the tester draw from its font data. <code>docs/build.sh</code> rebuilds both.</span>
+  <span>As of November 2026, nothing has run on the RP2354 sign yet: its boards arrive late November.</span>
+</footer>
+
+</div>
+
+<script src="fonts.js"></script>
+<script>
+(function () {
+  var LED = [255, 110, 0], OFF = [34, 18, 10], BACK = '#0a0a0b';
+  var DISPLAYS = {
+    sign: { cw: 5, ch: 7, gap: 1, cols: 9 },
+    sign2: { cw: 5, ch: 7, gap: 1, cols: 18 },
+    '6x8': { cw: 6, ch: 8, gap: 1, cols: 8 },
+    retrotext: { cw: 4, ch: 6, gap: 0, cols: 18 }
+  };
+  // fonts.js, from the preview (docs/build.sh): the library's fonts, and fold_accent() as {code: letter}.
+  var data = window.MARQUEE || null;
+  var fonts = data && data.fonts, FOLD = (data && data.fold) || {};
+
+  function glyphOf(f, cp) {
+    if (cp >= f.first && cp < f.first + f.count) return f.firstGlyph + cp - f.first;
+    for (var i = 0; i < f.map.length; i++) if (f.map[i][0] === cp) return f.map[i][1];
+    return -1;
+  }
+  function resolve(f, cp) {
+    var g = glyphOf(f, cp);
+    if (g >= 0) return [f, g];
+    var ic = fonts.icons, gi = glyphOf(ic, cp);
+    if (gi >= 0) return [ic, gi];
+    var plain = FOLD[cp];
+    if (plain) { g = glyphOf(f, plain); if (g >= 0) return [f, g]; }
+    return [f, glyphOf(f, 63)];
+  }
+  function lit(f, g, x, y) { return (f.rows[g * f.h + y] >> (7 - x)) & 1; }
+  function rgb(c, k) { return 'rgb(' + Math.round(c[0] * k) + ',' + Math.round(c[1] * k) + ',' + Math.round(c[2] * k) + ')'; }
+
+  // Draws a grid of dots: lit(x, y) -> bool, w x h LEDs, gapAt(x) -> true where there is no LED.
+  function drawDots(canvas, w, h, dot, isLit, isGap) {
+    var dpr = Math.min(window.devicePixelRatio || 1, 3);
+    canvas.width = Math.round(w * dot * dpr);
+    canvas.height = Math.round(h * dot * dpr);
+    canvas.style.aspectRatio = (w / h).toFixed(4);
+    var c = canvas.getContext('2d');
+    c.setTransform(dpr, 0, 0, dpr, 0, 0);
+    c.fillStyle = BACK;
+    c.fillRect(0, 0, w * dot, h * dot);
+    var r = dot * 0.42;
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        if (isGap && isGap(x, y)) continue;
+        var on = isLit(x, y);
+        c.fillStyle = on ? rgb(LED, 1) : rgb(OFF, 1);
+        c.beginPath();
+        c.arc(x * dot + dot / 2, y * dot + dot / 2, r, 0, Math.PI * 2);
+        c.fill();
+      }
+    }
+  }
+
+  function specimen(card) {
+    var key = card.getAttribute('data-font');
+    var f = fonts[key];
+    var canvas = card.querySelector('canvas');
+    var list = [];
+    for (var i = 0; i < f.glyphs; i++) list.push(i);
+    var per = key === 'icons' ? 12 : (f.glyphs === 256 ? 32 : 24);
+    var rowsN = Math.ceil(list.length / per);
+    var pw = f.w + 1, ph = f.h + 1;
+    drawDots(canvas, per * pw - 1, rowsN * ph - 1, 5, function (x, y) {
+      var col = Math.floor(x / pw), row = Math.floor(y / ph), gx = x % pw, gy = y % ph;
+      var n = row * per + col;
+      if (gx >= f.w || gy >= f.h || n >= list.length) return false;
+      return lit(f, list[n], gx, gy);
+    }, function (x, y) {
+      var col = Math.floor(x / pw), row = Math.floor(y / ph), n = row * per + col;
+      return x % pw >= f.w || y % ph >= f.h || n >= list.length;
+    });
+  }
+
+  function tester() {
+    var text = document.getElementById('t-text').value;
+    var f = fonts[document.getElementById('t-font').value];
+    var d = DISPLAYS[document.getElementById('t-disp').value];
+    var pitch = d.cw + d.gap, w = d.cols * pitch - d.gap;
+    var cps = Array.from(text).map(function (ch) { return ch.codePointAt(0); });
+    var refs = cps.slice(0, d.cols).map(function (cp) { return resolve(f, cp); });
+    drawDots(document.getElementById('t-canvas'), w, d.ch, 8, function (x, y) {
+      var cell = Math.floor(x / pitch), gx = x % pitch;
+      if (cell >= refs.length || gx >= d.cw) return false;
+      var ref = refs[cell], rf = ref[0];
+      if (ref[1] < 0 || gx >= rf.w || y >= rf.h) return false;
+      return lit(rf, ref[1], gx, y);
+    }, function (x) { return x % pitch >= d.cw; });
+    var note = document.getElementById('t-note');
+    note.textContent = cps.length > d.cols
+      ? 'Shows the first ' + d.cols + ' characters, the first screen. The player would wrap the rest onto more pages, or scroll it.'
+      : 'Shows the first screen, one character per cell, the way the player lays out a page.';
+  }
+
+  if (!fonts) {
+    document.getElementById('t-note').textContent = 'The font data (fonts.js) did not load, so the specimens and the tester are empty. docs/build.sh makes it.';
+    return;
+  }
+  document.querySelectorAll('#specimens .font-card').forEach(specimen);
+  ['t-text', 't-font', 't-disp'].forEach(function (id) {
+    document.getElementById(id).addEventListener('input', tester);
+  });
+  tester();
+})();
+</script>

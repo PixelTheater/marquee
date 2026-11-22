@@ -2,3 +2,5 @@
 .vscode/
 *.gif
 !docs/*.gif
+docs/gifs/
+docs/fonts.js

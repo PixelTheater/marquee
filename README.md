@@ -129,6 +129,20 @@ pio run -e preview
 
 `--display` is `sign`, `sign2`, `6x8`, `rgb32` or `retrotext`. Run it with no arguments for the other options.
 
+## Overview page
+
+[docs/index.html](docs/index.html) shows the library on one page:
+- every display, mode, transition, effect and animation as a GIF;
+- a specimen of each font, and a type tester;
+- the markup reference;
+- where the code came from.
+
+The GIFs and the font data are generated and git-ignored, so build them first, then open the page in a browser:
+
+```bash
+docs/build.sh    # docs/gifs/ (36 GIFs, about 7 MB) and docs/fonts.js, from the preview
+```
+
 ## Tests
 
 ```bash

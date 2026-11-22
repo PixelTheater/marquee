@@ -21,6 +21,10 @@ animations. It is shared by the RP2354 message sign firmware and, later, RGB-mes
 - `pio test -e native`: the doctest suite in `test/test_marquee/`. Add a test with every change in behaviour.
 - `pio run -e preview`, then `.pio/build/preview/program --out x.gif "markup"`: look at the GIF for anything
   visual (a transition, an effect, an animation).
+- `docs/build.sh` after a visual change, or a new font, transition, effect or animation. It rebuilds the
+  overview page's GIFs and font data, and fails if the page and the script list different GIFs. The page's
+  captions quote the script's markup, so change both. A new item gets a GIF there and a card in
+  `docs/index.html`.
 
 ## Layout
 - `src/marquee.h`: the umbrella header.
@@ -32,7 +36,10 @@ animations. It is shared by the RP2354 message sign firmware and, later, RGB-mes
   - `render`: glyphs and effects.
   - `transition`, `animation`, `animations/`: transitions and animations.
   - `player`, `playlist`: playback.
-- `examples/preview/`: the desktop preview and its GIF writer.
+- `examples/preview/`: the desktop preview and its GIF writer. `--fonts FILE.js` dumps the fonts for the page.
+- `docs/`:
+  - `index.html`: the overview page, hand-written;
+  - `build.sh`: makes its GIFs (`docs/gifs/`) and `docs/fonts.js`. Both are git-ignored.
 - `README.md`: the user-facing reference (markup tags, transitions, fonts, provenance). Keep it in step with the
   code.
 
