@@ -1,0 +1,17 @@
+{
+  "name": "marquee",
+  "version": "0.1.0",
+  "description": "Fonts, markup, scrolling, transitions and animations for LED character displays. Hardware-free: it draws into a canvas that your display driver shows.",
+  "keywords": "led, matrix, display, text, scrolling, font, marquee, sign",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/PixelTheater/marquee.git"
+  },
+  "license": "MIT",
+  "frameworks": "*",
+  "platforms": "*",
+  "headers": "marquee.h",
+  "export": {
+    "exclude": ["test", "examples/preview/*.gif", ".pio"]
+  }
+}

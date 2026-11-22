@@ -1,0 +1,4 @@
+.pio/
+.vscode/
+*.gif
+!docs/*.gif
