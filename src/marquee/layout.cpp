@@ -1,0 +1,102 @@
+#include "marquee/layout.h"
+
+namespace marquee {
+
+namespace {
+
+struct Line {
+  std::vector<uint32_t> elems;  // glyph elements, spaces included
+  uint32_t pause_ms = 0;
+};
+
+bool is_space(const Element& e) { return e.kind == Element::Kind::glyph && e.value == ' '; }
+
+std::vector<Line> wrap(const Message& m, const Section& s, size_t width) {
+  std::vector<Line> lines;
+  Line cur;
+  std::vector<uint32_t> word, spaces;
+  bool any = false;
+
+  auto flush = [&]() {
+    if (word.empty()) return;
+    size_t need = (cur.elems.empty() ? 0 : spaces.size()) + word.size();
+    if (cur.elems.size() + need <= width) {
+      if (!cur.elems.empty()) cur.elems.insert(cur.elems.end(), spaces.begin(), spaces.end());
+      cur.elems.insert(cur.elems.end(), word.begin(), word.end());
+    } else {
+      if (!cur.elems.empty()) {
+        lines.push_back(cur);
+        cur = Line();
+      }
+      size_t at = 0;
+      while (word.size() - at > width) {
+        Line part;
+        part.elems.assign(word.begin() + at, word.begin() + at + width);
+        lines.push_back(part);
+        at += width;
+      }
+      cur.elems.assign(word.begin() + at, word.end());
+    }
+    word.clear();
+    spaces.clear();
+  };
+
+  for (uint32_t k = s.begin; k < s.end; ++k) {
+    const Element& e = m.elements[k];
+    any = true;
+    if (e.kind == Element::Kind::pause) {
+      flush();
+      cur.pause_ms += e.value;
+    } else if (is_space(e)) {
+      flush();
+      spaces.push_back(k);
+    } else {
+      word.push_back(k);
+    }
+  }
+  flush();
+  if (!cur.elems.empty() || cur.pause_ms || (lines.empty() && any)) lines.push_back(cur);
+  return lines;
+}
+
+}  // namespace
+
+std::vector<Page> paginate(const Message& m, const Section& s, const Geometry& g) {
+  std::vector<Page> pages;
+  std::vector<Line> lines = wrap(m, s, g.cols);
+  for (size_t first = 0; first < lines.size(); first += g.rows) {
+    Page p;
+    for (size_t r = 0; r < g.rows && first + r < lines.size(); ++r) {
+      const Line& line = lines[first + r];
+      int pad = 0;
+      int len = static_cast<int>(line.elems.size());
+      if (s.align == Align::center) pad = (g.cols - len) / 2;
+      if (s.align == Align::right) pad = g.cols - len;
+      for (int c = 0; c < len; ++c) {
+        p.glyphs.push_back({g.cell_left(pad + c), g.cell_top(static_cast<int>(r)), line.elems[c]});
+      }
+      p.chars += static_cast<uint32_t>(len);
+      p.pause_ms += line.pause_ms;
+    }
+    pages.push_back(std::move(p));
+  }
+  return pages;
+}
+
+Strip make_strip(const Message& m, const Section& s, const Geometry& g) {
+  Strip st;
+  int x = 0;
+  for (uint32_t k = s.begin; k < s.end; ++k) {
+    const Element& e = m.elements[k];
+    if (e.kind == Element::Kind::pause) {
+      st.pauses.push_back({x, e.value});
+    } else {
+      st.glyphs.push_back({x, 0, k});
+      x += g.pitch_x();
+    }
+  }
+  st.width = x;
+  return st;
+}
+
+}  // namespace marquee
