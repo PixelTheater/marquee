@@ -30,12 +30,12 @@ animations. It is shared by the RP2354 message sign firmware and, later, RGB-mes
 - `src/marquee.h`: the umbrella header.
 - `src/marquee/`:
   - `font`, `fonts/`: fonts and lookup.
-  - `geometry`, `canvas`, `color`: the display model.
+  - `geometry`, `canvas`, `color`, `tiling`: the display model; the tiling maps cells to the boards they are on.
   - `message`, `markup`: parsing.
   - `layout`: pages and strips.
   - `render`: glyphs and effects.
   - `transition`, `animation`, `animations/`: transitions and animations.
-  - `player`, `playlist`: playback.
+  - `player`, `playlist`, `zones`: playback; zones give parts of a display a player each.
 - `examples/preview/`: the desktop preview and its GIF writer. `--fonts FILE.js` dumps the fonts for the page.
 - `docs/`:
   - `index.html`: the overview page, hand-written;

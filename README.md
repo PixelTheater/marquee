@@ -35,6 +35,7 @@ A `Geometry` is a grid of character cells with unlit gaps between them:
 | RGB-message-block | `{5, 7, 0, 0, 32, 1}` |
 | RetroText, three boards | `{4, 6, 0, 0, 18, 1}` |
 | a 32×8 matrix | `{32, 8, 0, 0, 1, 1}` |
+| two lines of two 5×7 modules, butted | `{5, 7, 1, 5, 18, 2}` |
 
 Drawing happens in virtual pixels, which include the gaps. Text that scrolls one virtual pixel per step moves at
 an even pace across the gap between cells, as it would on a sign with LEDs there. The driver maps virtual pixels
@@ -43,6 +44,56 @@ to LEDs with `geometry.led_x(x)` and `led_y(y)`, which return -1 in a gap.
 A canvas pixel is an `Rgb` with its brightness already applied. A single-colour display shows `level()`, its
 brightest channel. Call `player.set_monochrome(true)` on such a display, so effects that only change colour
 change brightness instead.
+
+## Long and multi-line displays
+
+Boards side by side or stacked are still one display: every cell across, every line down. `gap_y` comes from
+how the boards are mounted: butted 5×7 boards put their LED rows about 11.7 pitches apart, so 5 gap rows. One
+player draws the whole display, so pages wrap across the lines, and transitions and animations use the full
+height.
+
+A `Tiling` says which board each cell is on, so the driver can find the pixel each of its LEDs shows.
+`Tiling::grid(g, 9, 1)` makes boards of 9 cells in reading order. Give a `Tile` of your own for anything else,
+with `rot180` for a board mounted upside down. The driver walks its own LEDs, counted from the board's top-left
+as mounted, gaps not counted:
+
+```cpp
+marquee::Geometry g{5, 7, 1, 5, 18, 2};
+marquee::Tiling tiles = marquee::Tiling::grid(g, 9, 1);   // boards 0 and 1 on top, 2 and 3 below
+player.set_tiling(tiles);                                 // for {anim:test-tiles}
+
+// A scan that wants each module's 45 x 7 levels:
+for (size_t k = 0; k < tiles.size(); ++k)
+  for (int y = 0; y < 7; ++y)
+    for (int x = 0; x < 45; ++x) {
+      marquee::Point p = tiles.pixel(k, x, y);
+      duty[k][y * 45 + x] = canvas.get(p.x, p.y).level();
+    }
+
+// FastLED, for blocks of 4 characters wired a character at a time, 35 LEDs each, row by row:
+for (int i = 0; i < NUM_LEDS; ++i) {
+  int k = i / 140, c = i % 140 / 35, y = i % 35 / 5, x = i % 5;   // block, character, row, column
+  marquee::Point p = tiles.pixel(k, c * 5 + x, y);
+  marquee::Rgb px = canvas.get(p.x, p.y);
+  leds[i] = CRGB(px.r, px.g, px.b);
+}
+```
+
+`tiles.led(x, y)` goes the other way, from a virtual pixel to a board and LED.
+
+`Zones` split the display between players, each on a rectangle of cells with the same cell size and gaps:
+
+```cpp
+marquee::Zones zones(g);
+zones.add({0, 0, 18, 1}).play("{align:center}12:45", now);           // a clock on the top line
+zones.add({0, 1, 18, 1}).play("{mode:scroll}the news ...", now);     // a ticker below
+// each frame:
+zones.update(now, canvas);
+if (zones[1].done()) zones[1].play(next_headline(), now);
+```
+
+For multi-line text there is also `{mode:roll}` and `{valign}` (below), and two test patterns for bringing up a
+display built from boards: `test-tiles` and `test-gaps`.
 
 ## Markup
 
@@ -76,11 +127,13 @@ one before, so tags at the start of a message apply to all of it.
 | `{mode:pages}` | word-wrapped to the display, a page at a time (the default; `static` is the same) |
 | `{mode:scroll}` | smooth scrolling, a virtual pixel at a time |
 | `{mode:step}` | scrolling a whole cell at a time |
-| `{scroll:through}` | scroll in from the right edge and out past the left (the default) |
-| `{scroll:fit}` | start flush left, scroll until the end is flush right, hold at both ends |
-| `{speed:8}` | characters per second: scroll speed, step rate, and the reading speed that sets page time |
-| `{hold:3s}` | time per page (otherwise from the reading speed, at least 1.5 s); for `fit`, the hold at each end |
-| `{align:center}` | `left`, `center` or `right`, for pages |
+| `{mode:roll}` | word-wrapped lines moving up a virtual pixel at a time, through the gaps between lines |
+| `{scroll:through}` | scroll in from the right edge and out past the left (the default); a roll comes in from below and goes out past the top |
+| `{scroll:fit}` | start flush left, scroll until the end is flush right, hold at both ends; a roll starts and ends with the display full |
+| `{speed:8}` | characters per second: scroll speed, step rate, the reading speed that sets page time; a roll moves a line every `cols / speed` seconds |
+| `{hold:3s}` | time per page (otherwise from the reading speed, at least 1.5 s); for `fit`, the hold at each end; for a roll, a stop each time the lines line up with the display's lines |
+| `{align:center}` | `left`, `center` or `right`, for pages and rolls |
+| `{valign:bottom}` | `top` (the default), `middle` or `bottom`: where a page with fewer lines than the display goes, and the line a scroll runs on |
 | `{tr:slide-up}` `{tr:fade:1s}` | the transition into each page, or into the scroll |
 | `{emph:caps}` | RetroText's rule: ALL-CAPS words bright, numbers normal, other words dim (`{emph:none}` ends it) |
 
@@ -100,9 +153,18 @@ no state, so every transition works with every kind of content. Add your own wit
 
 ## Animations
 
-`meteor`, `space`, and test patterns for bringing up a display: `test-cols` and `test-rows` (one LED column or
-row at a time), `test-cells`, `test-fill` (every LED on: the largest current the display draws) and
-`test-levels` (a brightness ramp). Add your own with `add_animation()`.
+`meteor`, `space`, and test patterns for bringing up a display:
+- `test-cols` and `test-rows`: one LED column or row at a time;
+- `test-cells`: one cell at a time, in reading order;
+- `test-fill`: every LED on, the largest current the display draws;
+- `test-levels`: a brightness ramp;
+- `test-tiles`: each board of the player's tiling in turn, with its number and an arrow pointing up. A board
+  mounted the other way from what the tiling says shows them upside down at the wrong end; one in the wrong
+  place lights out of turn;
+- `test-gaps`: a line sweeping every virtual column, then every row, gaps included. It crosses the gaps between
+  characters, boards and lines at an even pace only if `gap_x` and `gap_y` match the hardware.
+
+Add your own with `add_animation()`.
 
 ## Fonts
 
@@ -127,7 +189,15 @@ pio run -e preview
 .pio/build/preview/program --ansi "{mode:scroll}Watch it in the terminal"
 ```
 
-`--display` is `sign`, `sign2`, `6x8`, `rgb32` or `retrotext`. Run it with no arguments for the other options.
+`--display` is `sign`, `sign2`, `stack` (two modules stacked), `stack4` (two lines of two), `6x8`, `rgb32`, `rgb2`
+(two lines of four RGB-message-blocks, with gaps read off the product render) or `retrotext`. `--zone C,R,W,H
+"markup"`, repeated, plays a zone each instead of one message:
+
+```bash
+.pio/build/preview/program --display stack4 --zone 0,0,18,1 "{align:center}12:45" --zone 0,1,18,1 "{mode:scroll}news"
+```
+
+Run it with no arguments for the other options.
 
 ## Overview page
 

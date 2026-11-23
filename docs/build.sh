@@ -35,6 +35,11 @@ gif disp-6x8 --display 6x8 "{tr:flip}{align:center}6x8 cell{page}{tr:type}gjpqy 
 gif disp-rgb32 --display rgb32 "{tr:dissolve}{c:#ff3060}RGB{/c} {c:cyan}message{/c} {c:yellow}block{/c}{page}{tr:slide-left}{c:orange}32 cells of{/c} {fx:rainbow}5x7 WS2812{/fx}"
 gif disp-retrotext --display retrotext "{mode:scroll}{speed:8}{emph:caps}RetroText: 4x6 cells, the MODERN font, 18 characters"
 
+# Lines and boards.
+gif disp-stack4 --display stack4 "{tr:slide-up}{hold:2.5s}{align:center}Two lines of two 5x7 modules{page}{tr:flip}{valign:bottom}{align:center}{b}bottom line{/b}"
+gif zones --display stack4 --zone 0,0,18,1 "{align:center}{b}12:45{/b} {b:dim}Mon 23 Nov" --zone 0,1,18,1 "{mode:scroll}{speed:8}{emph:caps}The NEWS ticker runs along the BOTTOM line while the clock stays put"
+gif disp-rgb2 --display rgb2 "{tr:dissolve}{hold:2.5s}{c:cyan}Two lines of{/c} {c:orange}RGB blocks{/c}{page}{tr:slide-up}{valign:bottom}{fx:rainbow}bottom line{/fx}"
+
 # Fonts.
 gif fonts-demo --display sign "{tr:slide-up}{hold:1.4s}{align:center}classic{page}{font:modern}{align:center}modern{page}{font:retro}{align:center}retro{page}{align:center}{icon:note}{icon:heart}{icon:star}{icon:play}{icon:sun}"
 
@@ -44,6 +49,7 @@ gif mode-scroll --display sign "{mode:scroll}{speed:7}Smooth scroll glides acros
 gif mode-step --display sign "{mode:step}{speed:5}Step mode jumps a cell at a time"
 gif mode-fit --display sign "{scroll:fit}{speed:6}Fit holds, scrolls the overflow, holds"
 gif mode-pause --display sign "{mode:scroll}{speed:8}Scroll, then{pause:1.5s} wait"
+gif mode-roll --display stack4 "{mode:roll}{hold:1.2s}{speed:24}Roll moves the lines up through the gap between the boards, and holds each line"
 
 # Transitions: each one from HELLO to world.
 for t in cut fade slide-left slide-right slide-up slide-down wipe type dissolve flip; do
@@ -67,6 +73,8 @@ gif anim-space-mono --display sign2 --max 10 "{anim:space:9s}"
 gif anim-test-cells --display sign "{anim:test-cells}"
 gif anim-test-cols --display sign --max 6 "{anim:test-cols}"
 gif anim-test-levels --display sign "{anim:test-levels:2s}"
+gif anim-test-gaps --display stack "{anim:test-gaps}"
+gif anim-test-tiles --display stack4 "{anim:test-tiles}"
 
 # Every GIF the page shows is made above, and every one made above is on the page.
 status=0

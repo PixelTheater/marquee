@@ -130,10 +130,10 @@ html { scroll-behavior: smooth; }
     <figcaption>Two 5×7 modules on the Pico carrier, 18 cells: <code>{tr:flip}</code>, then <code>{tr:type}</code>, then <code>{tr:slide-up}</code> with <code>{fx:sparkle}</code>.</figcaption>
   </figure>
   <div class="facts">
-    <span><b>5</b> fonts</span><span><b>10</b> transitions</span><span><b>5</b> effects</span><span><b>7</b> animations</span><span><b>3</b> ways to show text</span><span><b>48</b> tests passing</span>
+    <span><b>5</b> fonts</span><span><b>10</b> transitions</span><span><b>5</b> effects</span><span><b>9</b> animations</span><span><b>4</b> ways to show text</span><span><b>64</b> tests passing</span>
   </div>
   <nav class="toc" aria-label="Sections">
-    <a href="#how">How it fits</a><a href="#displays">Displays</a><a href="#fonts">Fonts</a><a href="#markup">Markup</a><a href="#modes">Modes</a><a href="#transitions">Transitions</a><a href="#effects">Effects</a><a href="#animations">Animations</a><a href="#sign">The RP2354 sign</a><a href="#origins">Where it came from</a>
+    <a href="#how">How it fits</a><a href="#displays">Displays</a><a href="#lines">Lines and boards</a><a href="#fonts">Fonts</a><a href="#markup">Markup</a><a href="#modes">Modes</a><a href="#transitions">Transitions</a><a href="#effects">Effects</a><a href="#animations">Animations</a><a href="#sign">The RP2354 sign</a><a href="#origins">Where it came from</a>
   </nav>
 </header>
 
@@ -180,6 +180,42 @@ void loop() {
     <figure class="board"><img src="gifs/disp-retrotext.gif" alt="RetroText geometry scrolling in the modern 4x6 font with caps emphasis" loading="lazy" width="432" height="36"><figcaption><b>RetroText, three boards</b><span><code>{4, 6, 0, 0, 18, 1}</code>: the earlier IS31FL3737 sign. Font: modern 4×6.</span></figcaption></figure>
     <figure class="board" style="grid-column: 1 / -1"><img src="gifs/disp-rgb32.gif" alt="RGB-message-block geometry in colour: red, cyan and yellow words, then a rainbow" loading="lazy" width="960" height="42"><figcaption><b>RGB-message-block</b><span><code>{5, 7, 0, 0, 32, 1}</code>: 32 WS2812 cells. A canvas pixel is an <code>Rgb</code> with its brightness applied; single-colour displays show its brightest channel.</span></figcaption></figure>
   </div>
+</section>
+
+<section id="lines">
+  <div class="intro">
+    <div class="eyebrow">Lines and boards</div>
+    <h2>Long and multi-line displays</h2>
+    <p>Boards side by side or stacked are still one display: every cell across, every line down, with <code>gap_y</code> set by how the boards are mounted. One player draws all of it, so a page wraps across the lines and a transition or animation uses the whole height. A <code>Tiling</code> tells the driver which board each cell is on. <code>Zones</code> split the display between players.</p>
+  </div>
+  <div class="grid wide">
+    <figure class="board"><img src="gifs/disp-stack4.gif" alt="Two lines of two modules: a sentence on both lines, then 'bottom line' alone on the bottom line" loading="lazy" width="642" height="114"><figcaption><b>Two lines of two modules</b><span><code>{5, 7, 1, 5, 18, 2}</code>: butted 5×7 boards put the LED rows about 11.7 pitches apart, so 5 gap rows. <code>{valign:bottom}</code> puts a short page on the bottom line.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/zones.gif" alt="A clock centred on the top line while a news ticker scrolls along the bottom line" loading="lazy" width="642" height="114"><figcaption><b>Zones</b><span>A player for each rectangle of cells: <code>zones.add({0, 0, 18, 1})</code> for the clock, <code>zones.add({0, 1, 18, 1})</code> for the ticker. Each zone's text lines up with the rest of the display.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/disp-rgb2.gif" alt="Two lines of RGB blocks in colour, then a rainbow on the bottom line" loading="lazy" width="570" height="102"><figcaption><b>Two lines of RGB-message-blocks</b><span><code>{5, 7, 1, 3, 16, 2}</code>: four blocks a line. The gaps are read off the product render and still need measuring.</span></figcaption></figure>
+  </div>
+  <div class="intro">
+    <h3>The driver walks its own LEDs</h3>
+    <p><code>tiles.pixel(board, x, y)</code> gives the virtual pixel an LED shows, counting the board's LEDs from its own top-left as mounted. A board mounted upside down for cable routing is a <code>Tile</code> with <code>rot180</code>. Both loops read the same canvas, so the same message runs on both.</p>
+  </div>
+  <pre><code>marquee::Geometry g{5, 7, 1, 5, 18, 2};                  // two lines of two 5x7 modules
+marquee::Tiling tiles = marquee::Tiling::grid(g, 9, 1);   // boards 0 and 1 on top, 2 and 3 below
+player.set_tiling(tiles);                                 // for {anim:test-tiles}
+
+// The RP2354 scan: each module reads its own 45 x 7 LEDs.
+for (size_t k = 0; k &lt; tiles.size(); ++k)
+  for (int y = 0; y &lt; 7; ++y)
+    for (int x = 0; x &lt; 45; ++x) {
+      marquee::Point p = tiles.pixel(k, x, y);
+      duty[k][y * 45 + x] = canvas.get(p.x, p.y).level();
+    }
+
+// FastLED, for blocks of 4 characters wired a character at a time, 35 LEDs each, row by row.
+for (int i = 0; i &lt; NUM_LEDS; ++i) {
+  int k = i / 140, c = i % 140 / 35, y = i % 35 / 5, x = i % 5;   // block, character, row, column
+  marquee::Point p = tiles.pixel(k, c * 5 + x, y);
+  marquee::Rgb px = canvas.get(p.x, p.y);
+  leds[i] = CRGB(px.r, px.g, px.b);
+}</code></pre>
 </section>
 
 <section id="fonts">
@@ -250,8 +286,8 @@ void loop() {
 <section id="modes">
   <div class="intro">
     <div class="eyebrow">Modes</div>
-    <h2>Pages, scroll, step</h2>
-    <p>Three ways to show a section, from retrotext's SMOOTH, CHARACTER and STATIC. Pages word-wrap to the display (RGB-message-block's word wrap) and hold for the time it takes to read them. Scroll timing is a pure function of time, so pauses land exactly and a frame never depends on the frame rate.</p>
+    <h2>Pages, scroll, step, roll</h2>
+    <p>Four ways to show a section: retrotext's SMOOTH, CHARACTER and STATIC, and a roll for displays of more than one line. Pages word-wrap to the display (RGB-message-block's word wrap) and hold for the time it takes to read them. Scroll timing is a pure function of time, so pauses land exactly and a frame never depends on the frame rate.</p>
   </div>
   <div class="grid">
     <figure class="board"><img src="gifs/mode-pages.gif" alt="A sentence shown as word-wrapped pages" loading="lazy" width="318" height="42"><figcaption><b>pages</b><span>Wrapped at word boundaries, one page at a time. The default.</span></figcaption></figure>
@@ -259,6 +295,7 @@ void loop() {
     <figure class="board"><img src="gifs/mode-step.gif" alt="Scrolling a cell at a time" loading="lazy" width="318" height="42"><figcaption><b>step</b><span><code>{mode:step}</code>: a whole cell at a time.</span></figcaption></figure>
     <figure class="board"><img src="gifs/mode-fit.gif" alt="Text starts flush left, scrolls its overflow, holds at the end" loading="lazy" width="318" height="42"><figcaption><b>scroll:fit</b><span>Starts flush left, scrolls only the overflow, holds at both ends.</span></figcaption></figure>
     <figure class="board"><img src="gifs/mode-pause.gif" alt="A scroll that stops for a moment mid-sentence" loading="lazy" width="318" height="42"><figcaption><b>{pause:1.5s}</b><span>The scroll stops once "Scroll, then" is fully on the display.</span></figcaption></figure>
+    <figure class="board" style="grid-column: 1 / -1"><img src="gifs/mode-roll.gif" alt="Word-wrapped lines moving up through the gap between two lines of modules, stopping at each line" loading="lazy" width="642" height="114"><figcaption><b>roll</b><span><code>{mode:roll}{hold:1.2s}</code>: word-wrapped lines move up a virtual pixel at a time, through the gap between the boards, and hold each time they line up. Without a hold it rolls on like film credits. <code>{scroll:fit}</code> starts and ends with the display full.</span></figcaption></figure>
   </div>
 </section>
 
@@ -312,6 +349,8 @@ void loop() {
     <figure class="board"><img src="gifs/anim-test-cells.gif" alt="one cell lit at a time" loading="lazy" width="318" height="42"><figcaption><b>test-cells</b><span>One cell at a time, left to right: shows the module order and direction.</span></figcaption></figure>
     <figure class="board"><img src="gifs/anim-test-cols.gif" alt="one LED column at a time" loading="lazy" width="318" height="42"><figcaption><b>test-cols</b><span>One LED column at a time, skipping the gaps: checks the column wiring. Also <code>test-rows</code>.</span></figcaption></figure>
     <figure class="board"><img src="gifs/anim-test-levels.gif" alt="a brightness ramp" loading="lazy" width="318" height="42"><figcaption><b>test-levels</b><span>Dark on the left to full on the right: checks the bit-planes and gamma. Also <code>test-fill</code>, every LED on.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/anim-test-gaps.gif" alt="a line sweeping across every column and down every row of two stacked modules" loading="lazy" width="318" height="114"><figcaption><b>test-gaps</b><span>A line sweeps every virtual column, then every row, gaps included. It crosses the gaps between boards at an even pace only if <code>gap_x</code> and <code>gap_y</code> match the hardware.</span></figcaption></figure>
+    <figure class="board" style="grid-column: 1 / -1"><img src="gifs/anim-test-tiles.gif" alt="each of four modules lit in turn with its number and an arrow pointing up" loading="lazy" width="642" height="114"><figcaption><b>test-tiles</b><span>Each board in turn, in the tiling's order: its number, an arrow up, the rest faint. A board mounted the other way from what the tiling says shows them upside down at the wrong end; one in the wrong place lights out of turn.</span></figcaption></figure>
   </div>
 </section>
 
@@ -320,7 +359,7 @@ void loop() {
     <div class="eyebrow">rp2354-message-sign-fw</div>
     <h2>The RP2354 sign</h2>
     <p>The first project on marquee: a Raspberry Pi Pico 2 on the Pico carrier v1.1, driving one or two 5×7 modules (315 orange 0402 LEDs each, three TM5020A column drivers, a 74AHC595 for the rows). The firmware is the hardware side only; all the text work above is marquee.</p>
-    <p><span class="pill ok">builds · 19 tests pass</span> <span class="pill">not yet run on hardware</span></p>
+    <p><span class="pill ok">builds · 21 tests pass</span> <span class="pill">not yet run on hardware</span></p>
   </div>
   <div class="cols">
     <div>
