@@ -2,9 +2,11 @@
 //
 //   pio run -e preview
 //   .pio/build/preview/program [options] "markup"
+//   .pio/build/preview/program [options] --zone 0,0,9,1 "markup" --zone 0,1,9,1 "markup"
 //
 // Options:
-//   --display sign|sign2|6x8|rgb32|retrotext   the display to draw (default sign: one 5x7 module, 9 cells)
+//   --display NAME     the display to draw (default sign: one 5x7 module, 9 cells); see kDisplays
+//   --zone C,R,W,H M   a zone of W x H cells from cell (C, R) playing markup M; repeat for more zones
 //   --font NAME        base font (default: classic for 7-row cells, classic8 for 8, modern for 6)
 //   --color            draw colours as they are (default for rgb32); otherwise one orange LED colour
 //   --out FILE.gif     write a GIF (default preview.gif)
@@ -35,16 +37,26 @@ namespace {
 struct Display {
   const char* name;
   Geometry geometry;
+  int board_cols, board_rows;  // cells on one board, for the test-tiles pattern
   const char* font;
   bool color;
 };
 
 const Display kDisplays[] = {
-    {"sign", {5, 7, 1, 0, 9, 1}, "classic", false},       // one RP2354 5x7 module
-    {"sign2", {5, 7, 1, 0, 18, 1}, "classic", false},     // two modules on the Pico carrier
-    {"6x8", {6, 8, 1, 0, 8, 1}, "classic8", false},       // the planned 6x8 module
-    {"rgb32", {5, 7, 0, 0, 32, 1}, "classic", true},      // RGB-message-block
-    {"retrotext", {4, 6, 0, 0, 18, 1}, "modern", false},  // RetroText, three boards
+    {"sign", {5, 7, 1, 0, 9, 1}, 9, 1, "classic", false},       // one RP2354 5x7 module
+    {"sign2", {5, 7, 1, 0, 18, 1}, 9, 1, "classic", false},     // two modules on the Pico carrier
+    {"stack", {5, 7, 1, 5, 9, 2}, 9, 1, "classic", false},      // two modules stacked, butted: 5 gap rows
+    {"stack4", {5, 7, 1, 5, 18, 2}, 9, 1, "classic", false},    // two lines of two modules
+    {"6x8", {6, 8, 1, 0, 8, 1}, 8, 1, "classic8", false},       // the planned 6x8 module
+    {"rgb32", {5, 7, 0, 0, 32, 1}, 4, 1, "classic", true},      // RGB-message-block
+    // Two lines of four RGB-message-blocks. The gaps are read off the product render, not measured.
+    {"rgb2", {5, 7, 1, 3, 16, 2}, 4, 1, "classic", true},
+    {"retrotext", {4, 6, 0, 0, 18, 1}, 6, 1, "modern", false},  // RetroText, three boards
+};
+
+struct ZoneArg {
+  CellRect cells;
+  std::string markup;
 };
 
 const Rgb kLed{255, 110, 0};  // orange 0402s
@@ -176,9 +188,14 @@ int write_fonts(const char* path) {
 }
 
 int usage() {
-  std::fprintf(stderr, "usage: program [--display sign|sign2|6x8|rgb32|retrotext] [--font NAME] [--color]\n"
-                       "               [--out FILE.gif | --ansi] [--fps N] [--max S] [--dot N] \"markup\"\n"
-                       "       program --fonts FILE.js\n");
+  std::string names;
+  for (const Display& d : kDisplays) names += std::string(names.empty() ? "" : "|") + d.name;
+  std::fprintf(stderr,
+               "usage: program [--display %s] [--font NAME] [--color]\n"
+               "               [--out FILE.gif | --ansi] [--fps N] [--max S] [--dot N] \"markup\"\n"
+               "       program [options] --zone C,R,W,H \"markup\" [--zone ...]\n"
+               "       program --fonts FILE.js\n",
+               names.c_str());
   return 2;
 }
 
@@ -192,6 +209,7 @@ int main(int argc, char** argv) {
   int fps = 25, dot = 6;
   float max_s = 60;
   std::string text;
+  std::vector<ZoneArg> zone_args;
   for (int i = 1; i < argc; ++i) {
     std::string a = argv[i];
     auto value = [&]() -> const char* { return i + 1 < argc ? argv[++i] : nullptr; };
@@ -202,6 +220,17 @@ int main(int argc, char** argv) {
         if (v && std::strcmp(v, d.name) == 0) display = &d;
       }
       if (!display) return usage();
+    } else if (a == "--zone") {
+      const char* r = value();
+      const char* m = value();
+      int c0, r0, w0, h0;
+      if (!r || !m || std::sscanf(r, "%d,%d,%d,%d", &c0, &r0, &w0, &h0) != 4 || c0 < 0 || r0 < 0 || w0 < 1 ||
+          h0 < 1) {
+        return usage();
+      }
+      zone_args.push_back({{static_cast<uint16_t>(c0), static_cast<uint16_t>(r0), static_cast<uint16_t>(w0),
+                            static_cast<uint16_t>(h0)},
+                           m});
     } else if (a == "--fonts") {
       const char* v = value();
       return v ? write_fonts(v) : usage();
@@ -228,20 +257,43 @@ int main(int argc, char** argv) {
       text = a;
     }
   }
-  if (text.empty() || fps <= 0 || fps > 100 || dot <= 1 || !out_path) return usage();
+  if ((text.empty() == zone_args.empty()) || fps <= 0 || fps > 100 || dot <= 1 || !out_path) return usage();
   if (!color_set) color = display->color;
+  const Geometry& geom = display->geometry;
+  for (const ZoneArg& z : zone_args) {
+    if (z.cells.col + z.cells.cols > geom.cols || z.cells.row + z.cells.rows > geom.rows) {
+      std::fprintf(stderr, "zone %d,%d,%d,%d is outside the %dx%d display\n", z.cells.col, z.cells.row,
+                   z.cells.cols, z.cells.rows, geom.cols, geom.rows);
+      return 2;
+    }
+  }
 
   const Font* font = find_font(font_name ? font_name : display->font);
   if (!font) {
     std::fprintf(stderr, "no font named %s\n", font_name);
     return 2;
   }
-  Player player(display->geometry, font);
+  // One player for the whole display, or one per zone.
+  Player player(geom, font);
+  Zones zones(geom);
   player.set_monochrome(!color);
-  player.play(text, 0);
-  for (const std::string& w : player.message().warnings) std::fprintf(stderr, "warning: %s\n", w.c_str());
+  player.set_tiling(Tiling::grid(geom, display->board_cols, display->board_rows));
+  auto warn = [](const Player& p) {
+    for (const std::string& w : p.message().warnings) std::fprintf(stderr, "warning: %s\n", w.c_str());
+  };
+  if (zone_args.empty()) {
+    player.play(text, 0);
+    warn(player);
+  }
+  for (const ZoneArg& z : zone_args) {
+    Player& zp = zones.add(z.cells, font);
+    zp.set_monochrome(!color);
+    zp.play(z.markup, 0);
+    warn(zp);
+  }
+  bool use_zones = !zone_args.empty();
 
-  Canvas canvas(display->geometry);
+  Canvas canvas(geom);
   uint32_t step = 1000 / fps;
   uint32_t limit = static_cast<uint32_t>(max_s * 1000);
   uint32_t end = 0;  // a second after done, so the last screen shows
@@ -251,7 +303,11 @@ int main(int argc, char** argv) {
   if (ansi) std::fputs("\x1b[2J", stdout);
   int frames = 0;
   for (uint32_t now = 0; now <= limit; now += step) {
-    player.update(now, canvas);
+    if (use_zones) {
+      zones.update(now, canvas);
+    } else {
+      player.update(now, canvas);
+    }
     if (ansi) {
       ansi_frame(canvas, color);
       std::this_thread::sleep_for(std::chrono::milliseconds(step));
@@ -268,7 +324,7 @@ int main(int argc, char** argv) {
       gw.frame(px, static_cast<int>(step / 10));
     }
     ++frames;
-    if (player.done() && !end) end = now + 1000;
+    if ((use_zones ? zones.done() : player.done()) && !end) end = now + 1000;
     if (end && now >= end) break;
   }
   if (!ansi) {
