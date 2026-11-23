@@ -10,10 +10,20 @@
 //   two modules chained:    {5, 7, 1, 0, 18, 1}
 //   RGB-message-block:      {5, 7, 0, 0, 32, 1}
 //   a plain 32x8 matrix:    {32, 8, 0, 0, 1, 1}
+//   two lines of two 5x7 modules, butted: {5, 7, 1, 5, 18, 2}  (the boards put the LED rows 5 pitches apart)
+//
+// A display built from several boards is still one geometry; a Tiling (tiling.h) says which board each cell is
+// on.
 
 #include <cstdint>
 
 namespace marquee {
+
+// A rectangle of cells: a zone of the display (zones.h).
+struct CellRect {
+  uint16_t col = 0, row = 0;    // top-left cell
+  uint16_t cols = 1, rows = 1;  // size in cells
+};
 
 struct Geometry {
   uint8_t cell_w = 5;   // lit pixels across a cell
@@ -46,6 +56,20 @@ struct Geometry {
   constexpr int led_y(int y) const {
     return (y < 0 || y >= height() || y % pitch_y() >= cell_h) ? -1 : (y / pitch_y()) * cell_h + y % pitch_y();
   }
+
+  // The same cells and gaps, cols x rows of them (a zone, or one board of the display).
+  constexpr Geometry part(uint16_t c, uint16_t r) const {
+    Geometry g = *this;
+    g.cols = c;
+    g.rows = r;
+    return g;
+  }
+
+  constexpr bool operator==(const Geometry& o) const {
+    return cell_w == o.cell_w && cell_h == o.cell_h && gap_x == o.gap_x && gap_y == o.gap_y && cols == o.cols &&
+           rows == o.rows;
+  }
+  constexpr bool operator!=(const Geometry& o) const { return !(*this == o); }
 };
 
 }  // namespace marquee

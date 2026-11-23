@@ -38,9 +38,13 @@ enum class Mode : uint8_t {
   pages,   // word-wrapped to the display, a page at a time (text that fits is simply shown)
   scroll,  // smooth, a virtual pixel at a time
   step,    // a whole cell at a time
+  roll,    // word-wrapped lines moving up a virtual pixel at a time, through the gaps between lines
 };
 
 enum class Align : uint8_t { left, center, right };
+
+// Which lines a page with fewer lines than the display uses, and the line a scroll runs on.
+enum class VAlign : uint8_t { top, middle, bottom };
 
 enum class Range : uint8_t {
   through,  // scroll in from the right edge and out past the left
@@ -63,12 +67,15 @@ struct Section {
   uint32_t begin = 0, end = 0;   // element range [begin, end)
   Mode mode = Mode::pages;
   Align align = Align::left;
+  VAlign valign = VAlign::top;
   Range range = Range::through;
   Emphasis emphasis = Emphasis::none;
   float cps = 6.0f;              // characters per second: scroll speed, step rate, reading speed for pages
+                                 // and rolls (a roll moves a line every cols / cps seconds)
   int16_t transition = 0;        // how each page (or the scroll) comes in: index from find_transition()
   uint16_t transition_ms = 0;    // 0: that transition's own default
-  uint32_t hold_ms = 0;          // pages: time per page, 0 = from the reading speed; fit scroll: at each end
+  uint32_t hold_ms = 0;          // pages: time per page, 0 = from the reading speed; fit scroll: at each end;
+                                 // roll: at each line (and at each end for fit)
   int16_t animation = -1;        // >= 0: this section plays that animation instead of text
   uint32_t animation_ms = 0;     // 0: the animation's own default
 };

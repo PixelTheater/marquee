@@ -7,12 +7,16 @@
 #include <string_view>
 
 #include "marquee/canvas.h"
+#include "marquee/tiling.h"
 
 namespace marquee {
 
 class Animation {
  public:
   virtual ~Animation() = default;
+  // Called before begin() with the boards the display is built from (Player::set_tiling). Only test patterns
+  // need it.
+  virtual void tiles(const Tiling& t) { (void)t; }
   // Called once before the first frame.
   virtual void begin(const Geometry& g, uint32_t seed) {
     (void)g;

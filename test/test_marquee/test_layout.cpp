@@ -60,8 +60,8 @@ TEST_CASE("strips place characters a pitch apart and record pauses") {
   Strip s = make_strip(m, m.sections[0], kSign);
   REQUIRE(s.glyphs.size() == 3);
   CHECK(s.glyphs[2].x == 12);
-  CHECK(s.width == 18);
+  CHECK(s.length == 18);
   REQUIRE(s.pauses.size() == 1);
-  CHECK(s.pauses[0].x == 12);
+  CHECK(s.pauses[0].at == 12);
   CHECK(s.pauses[0].ms == 2000);
 }

@@ -12,6 +12,8 @@ std::unique_ptr<Animation> make_test_rows();
 std::unique_ptr<Animation> make_test_cells();
 std::unique_ptr<Animation> make_test_fill();
 std::unique_ptr<Animation> make_test_levels();
+std::unique_ptr<Animation> make_test_tiles();
+std::unique_ptr<Animation> make_test_gaps();
 }  // namespace animations
 
 namespace {
@@ -24,6 +26,8 @@ std::vector<AnimationInfo>& registry() {
       {"test-cells", animations::make_test_cells, 0},
       {"test-fill", animations::make_test_fill, 3000},
       {"test-levels", animations::make_test_levels, 3000},
+      {"test-tiles", animations::make_test_tiles, 0},
+      {"test-gaps", animations::make_test_gaps, 0},
   };
   return list;
 }

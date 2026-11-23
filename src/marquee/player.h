@@ -18,10 +18,11 @@
 #include "marquee/layout.h"
 #include "marquee/markup.h"
 #include "marquee/render.h"
+#include "marquee/tiling.h"
 
 namespace marquee {
 
-// Scroll timing as a pure function of the time since the scroll began: holds, travel and {pause} stops.
+// Scroll and roll timing as a pure function of the time since it began: holds, travel and {pause} stops.
 class ScrollPlan {
  public:
   ScrollPlan() = default;
@@ -29,7 +30,7 @@ class ScrollPlan {
   float start() const { return start_; }
   float end() const { return end_; }
   uint32_t duration() const { return duration_; }
-  // Strip offset (virtual pixels) at `ms` after the scroll began; clamps at the end.
+  // Strip offset (virtual pixels along the travel) at `ms` after the scroll began; clamps at the end.
   float offset(uint32_t ms) const;
 
  private:
@@ -54,6 +55,10 @@ class Player {
   FontChain& fonts() { return fonts_; }      // the base font and fallbacks
   void set_monochrome(bool mono) { mono_ = mono; }
   void set_seed(uint32_t seed) { seed_ = seed; }
+  // The boards the display is built from, for the test-tiles pattern (by default one board, the whole display).
+  // False, and unchanged, if the tiling is for another geometry or isn't valid().
+  bool set_tiling(const Tiling& t);
+  const Tiling& tiling() const { return tiling_; }
 
   // Starts a message; the first screen comes in with its section's transition, from whatever was showing.
   void play(std::string_view markup, uint32_t now);
@@ -83,6 +88,7 @@ class Player {
   DrawContext context(uint32_t now) const { return {msg_, refs_, now, mono_, seed_}; }
 
   Geometry g_;
+  Tiling tiling_;
   Markup markup_;
   Defaults defaults_;
   FontChain fonts_;

@@ -1,5 +1,7 @@
 #include "marquee/layout.h"
 
+#include <algorithm>
+
 namespace marquee {
 
 namespace {
@@ -59,6 +61,20 @@ std::vector<Line> wrap(const Message& m, const Section& s, size_t width) {
   return lines;
 }
 
+// The first line used by `lines` lines of text on a display of `rows`.
+int first_line(VAlign v, int rows, int lines) {
+  int spare = rows > lines ? rows - lines : 0;
+  if (v == VAlign::middle) return spare / 2;
+  if (v == VAlign::bottom) return spare;
+  return 0;
+}
+
+int pad_for(Align a, int cols, int len) {
+  if (a == Align::center) return (cols - len) / 2;
+  if (a == Align::right) return cols - len;
+  return 0;
+}
+
 }  // namespace
 
 std::vector<Page> paginate(const Message& m, const Section& s, const Geometry& g) {
@@ -66,14 +82,14 @@ std::vector<Page> paginate(const Message& m, const Section& s, const Geometry& g
   std::vector<Line> lines = wrap(m, s, g.cols);
   for (size_t first = 0; first < lines.size(); first += g.rows) {
     Page p;
-    for (size_t r = 0; r < g.rows && first + r < lines.size(); ++r) {
+    size_t n = std::min<size_t>(g.rows, lines.size() - first);
+    int top = first_line(s.valign, g.rows, static_cast<int>(n));
+    for (size_t r = 0; r < n; ++r) {
       const Line& line = lines[first + r];
-      int pad = 0;
       int len = static_cast<int>(line.elems.size());
-      if (s.align == Align::center) pad = (g.cols - len) / 2;
-      if (s.align == Align::right) pad = g.cols - len;
+      int pad = pad_for(s.align, g.cols, len);
       for (int c = 0; c < len; ++c) {
-        p.glyphs.push_back({g.cell_left(pad + c), g.cell_top(static_cast<int>(r)), line.elems[c]});
+        p.glyphs.push_back({g.cell_left(pad + c), g.cell_top(top + static_cast<int>(r)), line.elems[c]});
       }
       p.chars += static_cast<uint32_t>(len);
       p.pause_ms += line.pause_ms;
@@ -86,16 +102,32 @@ std::vector<Page> paginate(const Message& m, const Section& s, const Geometry& g
 Strip make_strip(const Message& m, const Section& s, const Geometry& g) {
   Strip st;
   int x = 0;
+  int y = g.cell_top(first_line(s.valign, g.rows, 1));
   for (uint32_t k = s.begin; k < s.end; ++k) {
     const Element& e = m.elements[k];
     if (e.kind == Element::Kind::pause) {
       st.pauses.push_back({x, e.value});
     } else {
-      st.glyphs.push_back({x, 0, k});
+      st.glyphs.push_back({x, y, k});
       x += g.pitch_x();
     }
   }
-  st.width = x;
+  st.length = x;
+  return st;
+}
+
+Strip make_roll(const Message& m, const Section& s, const Geometry& g) {
+  Strip st;
+  std::vector<Line> lines = wrap(m, s, g.cols);
+  for (size_t r = 0; r < lines.size(); ++r) {
+    const Line& line = lines[r];
+    int len = static_cast<int>(line.elems.size());
+    int pad = pad_for(s.align, g.cols, len);
+    int y = static_cast<int>(r) * g.pitch_y();
+    for (int c = 0; c < len; ++c) st.glyphs.push_back({g.cell_left(pad + c), y, line.elems[c]});
+    if (line.pause_ms) st.pauses.push_back({y + g.pitch_y(), line.pause_ms});
+  }
+  st.length = static_cast<int>(lines.size()) * g.pitch_y();
   return st;
 }
 

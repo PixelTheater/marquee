@@ -14,4 +14,6 @@
 #include "marquee/playlist.h"
 #include "marquee/render.h"
 #include "marquee/rng.h"
+#include "marquee/tiling.h"
 #include "marquee/transition.h"
+#include "marquee/zones.h"

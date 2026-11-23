@@ -270,6 +270,8 @@ class Parser {
         section_.mode = Mode::scroll;
       } else if (arg == "step") {
         section_.mode = Mode::step;
+      } else if (arg == "roll") {
+        section_.mode = Mode::roll;
       } else {
         warn("no mode named '" + std::string(arg) + "'");
       }
@@ -318,6 +320,18 @@ class Parser {
         section_.align = Align::right;
       } else {
         warn("{align} takes left, center or right, got '" + std::string(arg) + "'");
+      }
+      return true;
+    }
+    if (name == "valign") {
+      if (arg == "top") {
+        section_.valign = VAlign::top;
+      } else if (arg == "middle" || arg == "center" || arg == "centre") {
+        section_.valign = VAlign::middle;
+      } else if (arg == "bottom") {
+        section_.valign = VAlign::bottom;
+      } else {
+        warn("{valign} takes top, middle or bottom, got '" + std::string(arg) + "'");
       }
       return true;
     }

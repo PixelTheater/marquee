@@ -18,20 +18,33 @@ constexpr uint32_t kDefaultAnimationMs = 5000;
 // ---- ScrollPlan ----
 
 ScrollPlan::ScrollPlan(const Strip& strip, const Section& s, const Geometry& g) {
-  pitch_ = g.pitch_x();
+  bool roll = s.mode == Mode::roll;
+  pitch_ = roll ? g.pitch_y() : g.pitch_x();
   step_ = s.mode == Mode::step;
-  float span = static_cast<float>(g.cols * g.pitch_x());
-  speed_ = std::max(s.cps, 0.1f) * pitch_ / 1000.0f;
+  // The display's length along the travel, with one trailing gap, so `fit` ends with the last line or
+  // character flush with the far edge.
+  float span = static_cast<float>(roll ? g.rows * g.pitch_y() : g.cols * g.pitch_x());
+  float cps = std::max(s.cps, 0.1f);
+  // A scroll passes cps characters a second; a roll passes cps / cols lines a second, so it reads at about the
+  // same speed when the lines are full.
+  speed_ = (roll ? cps / std::max<int>(g.cols, 1) : cps) * pitch_ / 1000.0f;
   if (s.range == Range::fit) {
     start_ = 0;
-    end_ = std::max(0.0f, strip.width - span);
+    end_ = std::max(0.0f, strip.length - span);
     hold_start_ = hold_end_ = s.hold_ms ? s.hold_ms : kFitHoldMs;
   } else {
     start_ = -span;
-    end_ = static_cast<float>(strip.width);
+    end_ = static_cast<float>(strip.length);
   }
   // A pause stops the scroll once the text before it is fully on the display.
-  for (const Strip::Pause& p : strip.pauses) stops_.push_back({std::clamp(p.x - span, start_, end_), p.ms});
+  for (const Strip::Pause& p : strip.pauses) stops_.push_back({std::clamp(p.at - span, start_, end_), p.ms});
+  // A roll with a hold stops each time the lines line up with the display's lines.
+  if (roll && s.hold_ms) {
+    for (int at = static_cast<int>(start_) + pitch_; at < end_; at += pitch_) {
+      stops_.push_back({static_cast<float>(at), s.hold_ms});
+    }
+    std::stable_sort(stops_.begin(), stops_.end(), [](const Stop& a, const Stop& b) { return a.at < b.at; });
+  }
   float travel = (end_ - start_) / speed_;
   uint32_t stops = 0;
   for (const Stop& st : stops_) stops += st.ms;
@@ -67,10 +80,17 @@ float ScrollPlan::offset(uint32_t ms) const {
 
 // ---- Player ----
 
-Player::Player(const Geometry& g, const Font* font) : g_(g), fonts_(font) {
+Player::Player(const Geometry& g, const Font* font)
+    : g_(g), tiling_(Tiling::grid(g, g.cols, g.rows)), fonts_(font) {
   from_.resize(g);
   to_.resize(g);
   last_.resize(g);
+}
+
+bool Player::set_tiling(const Tiling& t) {
+  if (t.geometry() != g_ || !t.valid()) return false;
+  tiling_ = t;
+  return true;
 }
 
 void Player::play(std::string_view text, uint32_t now) { play(markup_.parse(text, defaults_), now); }
@@ -104,6 +124,7 @@ void Player::begin_section(uint32_t at) {
   if (s.animation >= 0) {
     const AnimationInfo& info = animation_info(s.animation);
     anim_ = info.make();
+    anim_->tiles(tiling_);
     anim_->begin(g_, seed_ + static_cast<uint32_t>(sec_) * 7919u);
     run_len_ = s.animation_ms ? s.animation_ms : anim_->natural_ms();
     if (!run_len_) run_len_ = info.ms ? info.ms : kDefaultAnimationMs;
@@ -119,7 +140,7 @@ void Player::begin_section(uint32_t at) {
     begin_page(at);
   } else {
     pages_.clear();
-    strip_ = make_strip(msg_, s, g_);
+    strip_ = s.mode == Mode::roll ? make_roll(msg_, s, g_) : make_strip(msg_, s, g_);
     plan_ = ScrollPlan(strip_, s, g_);
     run_len_ = plan_.duration();
     enter(at, Phase::run);
@@ -199,7 +220,8 @@ void Player::draw_content(uint32_t now, uint32_t rel, Canvas& out) {
     draw_placed(out, pages_[page_].glyphs, 0, 0, context(now));
   } else {
     int off = static_cast<int>(std::floor(plan_.offset(rel)));
-    draw_placed(out, strip_.glyphs, -off, 0, context(now));
+    bool roll = msg_.sections[sec_].mode == Mode::roll;
+    draw_placed(out, strip_.glyphs, roll ? 0 : -off, roll ? -off : 0, context(now));
   }
 }
 
