@@ -14,12 +14,16 @@
 //   --fps N            frames per second (default 25)
 //   --max S            stop after S seconds even if the message isn't done (default 60)
 //   --dot N            pixels per LED in the GIF (default 6)
+//   --bright N         show it as the LEDs would at brightness N (0-255), through a LevelMap: gamma 2.2 and
+//                      the floor, then back to screen levels. Without it, the levels as marquee draws them.
+//   --floor N          the LevelMap's floor (default 1); implies --bright 255 if --bright isn't given
 //
 //   .pio/build/preview/program --fonts FILE.js
 // writes the built-in fonts and the accent folding as a script, for the font specimens and the type tester in
 // docs/index.html (docs/build.sh runs it).
 
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -92,6 +96,24 @@ void make_palette(bool color, uint8_t pal[256 * 3]) {
     pal[i * 3 + 1] = c.g;
     pal[i * 3 + 2] = c.b;
   }
+}
+
+// What an LED at the map's duty looks like on a screen: the duty back through the inverse gamma.
+Rgb as_shown(Rgb px, const LevelMap& m, bool color) {
+  auto back = [&](uint8_t d) {
+    return static_cast<uint8_t>(std::lround(255.0 * std::pow(d / 255.0, 1.0 / m.gamma())));
+  };
+  if (!color) {
+    uint8_t s = back(m.duty(px.level()));
+    return Rgb(s, s, s);
+  }
+  Rgb d = m.duty(px);
+  return Rgb(back(d.r), back(d.g), back(d.b));
+}
+
+void show_through(Canvas& c, const LevelMap& m, bool color) {
+  Rgb* p = c.pixels();
+  for (int i = 0; i < c.width() * c.height(); ++i) p[i] = as_shown(p[i], m, color);
 }
 
 uint8_t index_of(Rgb px, bool color) {
@@ -192,7 +214,8 @@ int usage() {
   for (const Display& d : kDisplays) names += std::string(names.empty() ? "" : "|") + d.name;
   std::fprintf(stderr,
                "usage: program [--display %s] [--font NAME] [--color]\n"
-               "               [--out FILE.gif | --ansi] [--fps N] [--max S] [--dot N] \"markup\"\n"
+               "               [--out FILE.gif | --ansi] [--fps N] [--max S] [--dot N]\n"
+               "               [--bright N] [--floor N] \"markup\"\n"
                "       program [options] --zone C,R,W,H \"markup\" [--zone ...]\n"
                "       program --fonts FILE.js\n",
                names.c_str());
@@ -208,6 +231,7 @@ int main(int argc, char** argv) {
   bool color = false, color_set = false, ansi = false;
   int fps = 25, dot = 6;
   float max_s = 60;
+  int bright = -1, floor = -1;
   std::string text;
   std::vector<ZoneArg> zone_args;
   for (int i = 1; i < argc; ++i) {
@@ -251,6 +275,12 @@ int main(int argc, char** argv) {
     } else if (a == "--dot") {
       const char* v = value();
       dot = v ? std::atoi(v) : 0;
+    } else if (a == "--bright") {
+      const char* v = value();
+      bright = v ? std::atoi(v) : -2;
+    } else if (a == "--floor") {
+      const char* v = value();
+      floor = v ? std::atoi(v) : -2;
     } else if (a.size() > 1 && a[0] == '-' && a[1] == '-') {
       return usage();
     } else {
@@ -258,6 +288,9 @@ int main(int argc, char** argv) {
     }
   }
   if ((text.empty() == zone_args.empty()) || fps <= 0 || fps > 100 || dot <= 1 || !out_path) return usage();
+  if (bright < -1 || bright > 255 || floor < -1 || floor > 255) return usage();
+  bool through_map = bright >= 0 || floor >= 0;
+  LevelMap levels(2.2f, static_cast<uint8_t>(bright >= 0 ? bright : 255), static_cast<uint8_t>(floor >= 0 ? floor : 1));
   if (!color_set) color = display->color;
   const Geometry& geom = display->geometry;
   for (const ZoneArg& z : zone_args) {
@@ -308,6 +341,7 @@ int main(int argc, char** argv) {
     } else {
       player.update(now, canvas);
     }
+    if (through_map) show_through(canvas, levels, color);
     if (ansi) {
       ansi_frame(canvas, color);
       std::this_thread::sleep_for(std::chrono::milliseconds(step));
