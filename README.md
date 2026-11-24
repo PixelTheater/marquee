@@ -45,6 +45,44 @@ A canvas pixel is an `Rgb` with its brightness already applied. A single-colour 
 brightest channel. Call `player.set_monochrome(true)` on such a display, so effects that only change colour
 change brightness instead.
 
+## Levels and brightness
+
+Levels are perceptual, 0–255, as on a screen: 128 looks about half as bright as 255. The named levels are
+`bright` 255, `normal` 160 (text without a `{b}`), `dim` 64 and `faint` 24. LEDs are linear in their duty, so
+the driver needs gamma to show them. A `LevelMap` does that, the same way for every driver, so a level looks
+the same on a scanned 5×7 module and on FastLED pixels:
+
+```cpp
+marquee::LevelMap levels;            // gamma 2.2, brightness 255, floor 1
+levels.set_brightness(96);           // the user's setting, also perceptual
+
+duty[i] = levels.duty(px.level());   // a single-colour display
+marquee::Rgb d = levels.duty(px);    // RGB: each channel
+leds[i] = CRGB(d.r, d.g, d.b);       // leave FastLED's own brightness at 255
+```
+
+Brightness goes before gamma, so it dims the way the levels do. FastLED's `setBrightness()` scales after, in
+duty: at 128 it looks about 73% as bright, not half.
+
+The floor is the lowest duty anything lit gets, so faint text stays visible at low brightness. Set it to the
+dimmest duty the hardware shows evenly. At low brightness 8-bit duties run out and the named levels meet at the
+floor one by one:
+
+| Brightness | bright | normal | dim | faint |
+|---|---|---|---|---|
+| 255 | 255 | 91 | 12 | 1 |
+| 128 | 56 | 20 | 3 | 1 |
+| 40 | 4 | 2 | 1 | 1 |
+
+On an RGB display the floor lifts a colour's brightest channel, and the others keep their share of its light,
+so a dim colour keeps its hue as far as 8 bits allow.
+
+An animation draws at its own levels, up to `bright`. A `{b}` open at its tag scales it: `{b:dim}{anim:meteor}`
+is a meteor no brighter than dim text. A wipe's edge and the typing cursor are as bright as the brightest text
+on either screen.
+
+The preview's `--bright N` shows what the LEDs show at that brightness: through a `LevelMap` and back.
+
 ## Long and multi-line displays
 
 Boards side by side or stacked are still one display: every cell across, every line down. `gap_y` comes from
@@ -67,15 +105,15 @@ for (size_t k = 0; k < tiles.size(); ++k)
   for (int y = 0; y < 7; ++y)
     for (int x = 0; x < 45; ++x) {
       marquee::Point p = tiles.pixel(k, x, y);
-      duty[k][y * 45 + x] = canvas.get(p.x, p.y).level();
+      duty[k][y * 45 + x] = levels.duty(canvas.get(p.x, p.y).level());
     }
 
 // FastLED, for blocks of 4 characters wired a character at a time, 35 LEDs each, row by row:
 for (int i = 0; i < NUM_LEDS; ++i) {
   int k = i / 140, c = i % 140 / 35, y = i % 35 / 5, x = i % 5;   // block, character, row, column
   marquee::Point p = tiles.pixel(k, c * 5 + x, y);
-  marquee::Rgb px = canvas.get(p.x, p.y);
-  leds[i] = CRGB(px.r, px.g, px.b);
+  marquee::Rgb d = levels.duty(canvas.get(p.x, p.y));
+  leds[i] = CRGB(d.r, d.g, d.b);
 }
 ```
 
@@ -104,7 +142,7 @@ one before, so tags at the start of a message apply to all of it.
 
 | Tag | Does |
 |---|---|
-| `{b}` `{b:dim}` `{b:40}` | brightness: `bright` (the default for `{b}`), `normal`, `dim`, `faint` or 0–255 |
+| `{b}` `{b:dim}` `{b:40}` | brightness: `bright` (the default for `{b}`), `normal`, `dim`, `faint` or 0–255; also dims an `{anim}` inside it |
 | `{c:orange}` `{c:#ff8000}` | colour: `#rgb`, `#rrggbb` or white, red, orange, amber, yellow, green, cyan, blue, purple, magenta, pink |
 | `{font:retro}` | font: `classic`, `classic8`, `modern`, `retro`, `icons` or one you registered |
 | `{fx:blink}` | effect: `blink`, `pulse`, `sparkle`, `rainbow` |
@@ -117,7 +155,7 @@ one before, so tags at the start of a message apply to all of it.
 | `{pause:2s}` | stops a scroll for 2 s once the text before it is on the display; on a page, adds to its time |
 | `{icon:note}` | a symbol: play, pause, stop, next, prev, ff, rew, shuffle, repeat, record, reload, heart, note, notes, radio, vol, mute, star, left, right, up, down, degree, smile, sun, bullet, block, diamond, spade, club |
 | `{page}` | page break (a newline does the same) |
-| `{anim:meteor:5s}` | plays an animation as a section of its own |
+| `{anim:meteor:5s}` | plays an animation as a section of its own, scaled by the `{b}` level open at the tag |
 | `{{` `}}` | a literal `{` or `}` |
 
 **Section settings** apply to the whole section they are in:
@@ -157,7 +195,7 @@ no state, so every transition works with every kind of content. Add your own wit
 - `test-cols` and `test-rows`: one LED column or row at a time;
 - `test-cells`: one cell at a time, in reading order;
 - `test-fill`: every LED on, the largest current the display draws;
-- `test-levels`: a brightness ramp;
+- `test-levels`: a brightness ramp, for checking gamma and the floor;
 - `test-tiles`: each board of the player's tiling in turn, with its number and an arrow pointing up. A board
   mounted the other way from what the tiling says shows them upside down at the wrong end; one in the wrong
   place lights out of turn;
@@ -197,7 +235,9 @@ pio run -e preview
 .pio/build/preview/program --display stack4 --zone 0,0,18,1 "{align:center}12:45" --zone 0,1,18,1 "{mode:scroll}news"
 ```
 
-Run it with no arguments for the other options.
+`--bright N` (and `--floor N`) shows the display as the LEDs would show it at that brightness, through a
+`LevelMap`. Without it, the GIF shows the levels as marquee draws them. Run it with no arguments for the other
+options.
 
 ## Overview page
 

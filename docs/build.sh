@@ -64,6 +64,12 @@ gif fx-rainbow --display sign "{hold:3s}{align:center}{fx:rainbow}rainbow{/fx}"
 gif fx-rainbow-rgb --display rgb32 --max 4 "{hold:3s}{align:center}{fx:rainbow}rainbow on colour LEDs{/fx}"
 gif fx-invert --display sign "{hold:3s}{align:center}{inv} INVERT {/inv}"
 gif fx-levels --display sign "{hold:3s}{b}ON{/b} {b:dim}dim{/b}"
+# Levels through a LevelMap and back, as the LEDs would show them.
+for b in 255 128 40; do
+  gif "lv-$b" --display sign2 --bright "$b" "{hold:3s}{align:center}{b}ON{/b} {b:normal}ON{/b} {b:dim}ON{/b} {b:faint}ON"
+done
+gif anim-meteor-dim --display sign2 "{b:dim}{anim:meteor:7s}"
+
 gif fx-emph --display sign2 "{mode:scroll}{speed:8}{emph:caps}The NEW price is 42 today, says the SIGN"
 
 # Animations and test patterns.

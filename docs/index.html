@@ -1,3 +1,6 @@
+<!doctype html>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
 <title>marquee</title>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -127,13 +130,13 @@ html { scroll-behavior: smooth; }
   <p class="lede">Fonts, markup, scrolling, transitions and animations for LED character displays. It draws each frame into a canvas and never touches hardware or a clock, so the same code runs on an RP2350, an ESP32, in the tests and in the desktop preview that made every picture on this page.</p>
   <figure class="board">
     <img src="gifs/hero.gif" alt="Two 5x7 modules: 'marquee' flips in letter by letter, 'text for LED signs' is typed behind a cursor, then 'fonts transitions' slides up with sparkle" width="642" height="42">
-    <figcaption>Two 5×7 modules on the Pico carrier, 18 cells: <code>{tr:flip}</code>, then <code>{tr:type}</code>, then <code>{tr:slide-up}</code> with <code>{fx:sparkle}</code>.</figcaption>
+    <figcaption><span>Two 5×7 modules on the Pico carrier, 18 cells: <code>{tr:flip}</code>, then <code>{tr:type}</code>, then <code>{tr:slide-up}</code> with <code>{fx:sparkle}</code>.</span></figcaption>
   </figure>
   <div class="facts">
-    <span><b>5</b> fonts</span><span><b>10</b> transitions</span><span><b>5</b> effects</span><span><b>9</b> animations</span><span><b>4</b> ways to show text</span><span><b>64</b> tests passing</span>
+    <span><b>5</b> fonts</span><span><b>10</b> transitions</span><span><b>5</b> effects</span><span><b>9</b> animations</span><span><b>4</b> ways to show text</span><span><b>70</b> tests passing</span>
   </div>
   <nav class="toc" aria-label="Sections">
-    <a href="#how">How it fits</a><a href="#displays">Displays</a><a href="#lines">Lines and boards</a><a href="#fonts">Fonts</a><a href="#markup">Markup</a><a href="#modes">Modes</a><a href="#transitions">Transitions</a><a href="#effects">Effects</a><a href="#animations">Animations</a><a href="#sign">The RP2354 sign</a><a href="#origins">Where it came from</a>
+    <a href="#how">How it fits</a><a href="#displays">Displays</a><a href="#lines">Lines and boards</a><a href="#fonts">Fonts</a><a href="#markup">Markup</a><a href="#modes">Modes</a><a href="#transitions">Transitions</a><a href="#effects">Effects</a><a href="#levels">Levels</a><a href="#animations">Animations</a><a href="#sign">The RP2354 sign</a><a href="#origins">Where it came from</a>
   </nav>
 </header>
 
@@ -206,15 +209,15 @@ for (size_t k = 0; k &lt; tiles.size(); ++k)
   for (int y = 0; y &lt; 7; ++y)
     for (int x = 0; x &lt; 45; ++x) {
       marquee::Point p = tiles.pixel(k, x, y);
-      duty[k][y * 45 + x] = canvas.get(p.x, p.y).level();
+      duty[k][y * 45 + x] = levels.duty(canvas.get(p.x, p.y).level());
     }
 
 // FastLED, for blocks of 4 characters wired a character at a time, 35 LEDs each, row by row.
 for (int i = 0; i &lt; NUM_LEDS; ++i) {
   int k = i / 140, c = i % 140 / 35, y = i % 35 / 5, x = i % 5;   // block, character, row, column
   marquee::Point p = tiles.pixel(k, c * 5 + x, y);
-  marquee::Rgb px = canvas.get(p.x, p.y);
-  leds[i] = CRGB(px.r, px.g, px.b);
+  marquee::Rgb d = levels.duty(canvas.get(p.x, p.y));
+  leds[i] = CRGB(d.r, d.g, d.b);
 }</code></pre>
 </section>
 
@@ -331,9 +334,30 @@ for (int i = 0; i &lt; NUM_LEDS; ++i) {
     <figure class="board"><img src="gifs/fx-sparkle.gif" alt="sparkle" loading="lazy" width="318" height="42"><figcaption><b>{fx:sparkle}</b><span>Random pixels of the characters flare.</span></figcaption></figure>
     <figure class="board"><img src="gifs/fx-rainbow.gif" alt="rainbow as a brightness wave on one colour" loading="lazy" width="318" height="42"><figcaption><b>{fx:rainbow}</b><span>On the orange module: a travelling brightness wave.</span></figcaption></figure>
     <figure class="board"><img src="gifs/fx-invert.gif" alt="inverted cells" loading="lazy" width="318" height="42"><figcaption><b>{inv}</b><span>Lit cells, dark characters.</span></figcaption></figure>
-    <figure class="board"><img src="gifs/fx-levels.gif" alt="ON bright and dim text" loading="lazy" width="318" height="42"><figcaption><b>{b} {b:dim}</b><span>Named levels: bright 255, normal 160, dim 64, faint 24. The driver applies gamma.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/fx-levels.gif" alt="ON bright and dim text" loading="lazy" width="318" height="42"><figcaption><b>{b} {b:dim}</b><span>Named levels: bright 255, normal 160, dim 64, faint 24. A <code>LevelMap</code> turns them into duties (<a href="#levels">below</a>).</span></figcaption></figure>
     <figure class="board" style="grid-column: 1 / -1"><img src="gifs/fx-rainbow-rgb.gif" alt="rainbow colours on 32 RGB cells" loading="lazy" width="960" height="42"><figcaption><b>{fx:rainbow} on colour LEDs</b><span>The hue runs across the display and moves with time.</span></figcaption></figure>
   </div>
+</section>
+
+<section id="levels">
+  <div class="intro">
+    <div class="eyebrow">Levels</div>
+    <h2>One brightness map for every driver</h2>
+    <p>Levels are perceptual, 0–255, as on a screen: 128 looks about half as bright as 255. LEDs are linear in their duty, so the driver needs gamma. A <code>LevelMap</code> does it the same way for the RP2354 scan and for FastLED pixels: the user's brightness first, then gamma 2.2, then a floor, the lowest duty anything lit gets. A level looks the same on both.</p>
+    <p>At low brightness 8-bit duties run out and the named levels meet at the floor one by one. These GIFs go through the map and back, as the LEDs would show them (the preview's <code>--bright</code>).</p>
+  </div>
+  <div class="grid wide">
+    <figure class="board"><img src="gifs/lv-255.gif" alt="bright, normal, dim and faint text at full brightness" loading="lazy" width="642" height="42"><figcaption><b>--bright 255</b><span>Duties 255, 91, 12 and 1 for bright, normal, dim and faint.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/lv-128.gif" alt="the same four levels at half brightness" loading="lazy" width="642" height="42"><figcaption><b>--bright 128</b><span>56, 20, 3 and 1: still four steps. The RP2354 firmware starts here.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/lv-40.gif" alt="the same four levels at low brightness, dim and faint now equal" loading="lazy" width="642" height="42"><figcaption><b>--bright 40</b><span>4, 2, 1 and 1: dim and faint have met at the floor.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/anim-meteor-dim.gif" alt="meteors drawn at the dim level" loading="lazy" width="642" height="42"><figcaption><b>{b:dim}{anim:meteor}</b><span>A <code>{b}</code> open at the tag scales the animation, so it is no brighter than dim text. A wipe's edge and the typing cursor take the level of the text too.</span></figcaption></figure>
+  </div>
+  <pre><code>marquee::LevelMap levels;            // gamma 2.2, brightness 255, floor 1
+levels.set_brightness(96);           // the user's setting, also perceptual
+
+duty[i] = levels.duty(px.level());   // a single-colour display
+marquee::Rgb d = levels.duty(px);    // RGB: each channel; the floor keeps a dim colour's hue
+leds[i] = CRGB(d.r, d.g, d.b);       // leave FastLED's own brightness at 255</code></pre>
 </section>
 
 <section id="animations">
@@ -348,7 +372,7 @@ for (int i = 0; i &lt; NUM_LEDS; ++i) {
     <figure class="board" style="grid-column: 1 / -1"><img src="gifs/anim-space.gif" alt="space flight in colour on 32 RGB cells" loading="lazy" width="960" height="42"><figcaption><b>space, in colour</b><span>The same scene on RGB-message-block's geometry.</span></figcaption></figure>
     <figure class="board"><img src="gifs/anim-test-cells.gif" alt="one cell lit at a time" loading="lazy" width="318" height="42"><figcaption><b>test-cells</b><span>One cell at a time, left to right: shows the module order and direction.</span></figcaption></figure>
     <figure class="board"><img src="gifs/anim-test-cols.gif" alt="one LED column at a time" loading="lazy" width="318" height="42"><figcaption><b>test-cols</b><span>One LED column at a time, skipping the gaps: checks the column wiring. Also <code>test-rows</code>.</span></figcaption></figure>
-    <figure class="board"><img src="gifs/anim-test-levels.gif" alt="a brightness ramp" loading="lazy" width="318" height="42"><figcaption><b>test-levels</b><span>Dark on the left to full on the right: checks the bit-planes and gamma. Also <code>test-fill</code>, every LED on.</span></figcaption></figure>
+    <figure class="board"><img src="gifs/anim-test-levels.gif" alt="a brightness ramp" loading="lazy" width="318" height="42"><figcaption><b>test-levels</b><span>Dark on the left to full on the right: checks the bit-planes, gamma and the floor. Also <code>test-fill</code>, every LED on.</span></figcaption></figure>
     <figure class="board"><img src="gifs/anim-test-gaps.gif" alt="a line sweeping across every column and down every row of two stacked modules" loading="lazy" width="318" height="114"><figcaption><b>test-gaps</b><span>A line sweeps every virtual column, then every row, gaps included. It crosses the gaps between boards at an even pace only if <code>gap_x</code> and <code>gap_y</code> match the hardware.</span></figcaption></figure>
     <figure class="board" style="grid-column: 1 / -1"><img src="gifs/anim-test-tiles.gif" alt="each of four modules lit in turn with its number and an arrow pointing up" loading="lazy" width="642" height="114"><figcaption><b>test-tiles</b><span>Each board in turn, in the tiling's order: its number, an arrow up, the rest faint. A board mounted the other way from what the tiling says shows them upside down at the wrong end; one in the wrong place lights out of turn.</span></figcaption></figure>
   </div>
