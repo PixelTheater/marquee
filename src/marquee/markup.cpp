@@ -56,6 +56,7 @@ class Parser {
     section_.begin = 0;
     section_.animation = -1;
     section_.animation_ms = 0;
+    section_.animation_level = level::bright;
   }
 
   Message run(std::string_view text) {
@@ -146,6 +147,7 @@ class Parser {
     section_.begin = static_cast<uint32_t>(m_.elements.size());
     section_.animation = -1;
     section_.animation_ms = 0;
+    section_.animation_level = level::bright;
   }
 
   void open(char kind) { stack_.push_back({kind, style_}); }
@@ -363,6 +365,8 @@ class Parser {
       uint32_t ms = 0;
       if (!adur.empty()) duration_arg(adur, ms, "anim");
       section_.animation_ms = ms;
+      // A {b} open at the tag dims the animation; without one it draws at its own levels.
+      section_.animation_level = style_.level_set ? style_.level : level::bright;
       page_break();
       return true;
     }

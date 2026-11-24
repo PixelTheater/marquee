@@ -31,6 +31,7 @@ animations. It is shared by the RP2354 message sign firmware and, later, RGB-mes
 - `src/marquee/`:
   - `font`, `fonts/`: fonts and lookup.
   - `geometry`, `canvas`, `color`, `tiling`: the display model; the tiling maps cells to the boards they are on.
+  - `levels`: the named levels, and `LevelMap`, which every driver uses to turn levels into duties.
   - `message`, `markup`: parsing.
   - `layout`: pages and strips.
   - `render`: glyphs and effects.
@@ -44,5 +45,5 @@ animations. It is shared by the RP2354 message sign firmware and, later, RGB-mes
   code.
 
 ## Commits
-Imperative, with an area prefix: `fonts:`, `markup:`, `player:`, `transitions:`, `animations:`, `preview:`,
-`test:`, `docs:`, `build:`.
+Imperative, with an area prefix: `fonts:`, `markup:`, `player:`, `levels:`, `transitions:`, `animations:`,
+`preview:`, `test:`, `docs:`, `build:`.

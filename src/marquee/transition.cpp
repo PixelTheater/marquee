@@ -45,10 +45,20 @@ Rgb brightest(const Canvas& c, int col, int row) {
   return best;
 }
 
-void cursor(Canvas& out, const Font& f, int col, int row) {
+// White at the level of the brightest pixel on either screen, so a cursor or edge is no brighter than the
+// text it brings in ({b:dim} text gets a dim edge); bright if both screens are dark.
+Rgb edge_ink(const Canvas& a, const Canvas& b) {
+  uint8_t top = 0;
+  for (const Canvas* c : {&a, &b}) {
+    const Rgb* p = c->pixels();
+    for (int i = 0; i < c->width() * c->height(); ++i) top = p[i].level() > top ? p[i].level() : top;
+  }
+  return scale(colors::white, top ? top : level::bright);
+}
+
+void cursor(Canvas& out, const Font& f, int col, int row, Rgb ink) {
   const Geometry& g = out.geometry();
   int x = g.cell_left(col), y = g.cell_top(row);
-  Rgb ink = scale(colors::white, level::bright);
   int u = f.glyph('_');
   if (u >= 0 && !f.blank(u)) {
     draw_glyph(out, x, y, f, u, ink);
@@ -89,9 +99,10 @@ void slide_down(const TransitionFrame& f) { slide(f, 0, -1); }
 void wipe(const TransitionFrame& f) {
   int w = f.to.width();
   int edge = round_to_int(f.t * (w + 1)) - 1;
+  Rgb ink = edge_ink(f.from, f.to);
   for (int y = 0; y < f.to.height(); ++y) {
     for (int x = 0; x < w; ++x) f.out.set(x, y, x < edge ? f.to.get(x, y) : f.from.get(x, y));
-    if (f.t > 0.0f && f.t < 1.0f && edge >= 0 && edge < w) f.out.set(edge, y, scale(colors::white, level::bright));
+    if (f.t > 0.0f && f.t < 1.0f && edge >= 0 && edge < w) f.out.set(edge, y, ink);
   }
 }
 
@@ -108,7 +119,7 @@ void type(const TransitionFrame& f) {
   for (int k = 0; k < shown; ++k) copy_cell(f.to, f.out, k % g.cols, k / g.cols);
   if (f.t >= 1.0f || shown >= g.cells()) return;
   bool on = shown < n || static_cast<int>((elapsed - n * per) / 200.0f) % 2 == 0;
-  if (on) cursor(f.out, f.font, shown % g.cols, shown / g.cols);
+  if (on) cursor(f.out, f.font, shown % g.cols, shown / g.cols, edge_ink(f.to, f.to));
 }
 
 // Each pixel switches at its own random moment.

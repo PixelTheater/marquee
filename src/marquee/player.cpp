@@ -216,6 +216,8 @@ void Player::draw_content(uint32_t now, uint32_t rel, Canvas& out) {
   out.clear();
   if (anim_) {
     anim_->render(rel, out);
+    uint8_t lv = msg_.sections[sec_].animation_level;
+    if (lv < level::bright) out.fade(lv);
   } else if (!pages_.empty()) {
     draw_placed(out, pages_[page_].glyphs, 0, 0, context(now));
   } else {

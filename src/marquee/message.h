@@ -8,17 +8,11 @@
 
 #include "marquee/color.h"
 #include "marquee/font.h"
+#include "marquee/levels.h"
 
 namespace marquee {
 
 enum class Effect : uint8_t { none, blink, pulse, sparkle, rainbow };
-
-namespace level {
-constexpr uint8_t bright = 255;
-constexpr uint8_t normal = 160;
-constexpr uint8_t dim = 64;
-constexpr uint8_t faint = 24;
-}  // namespace level
 
 struct Style {
   const Font* font = nullptr;  // nullptr: the player's font
@@ -78,6 +72,8 @@ struct Section {
                                  // roll: at each line (and at each end for fit)
   int16_t animation = -1;        // >= 0: this section plays that animation instead of text
   uint32_t animation_ms = 0;     // 0: the animation's own default
+  uint8_t animation_level = level::bright;  // the {b} level at the {anim} tag: the animation is scaled by
+                                            // level / 255, so {b:dim}{anim:meteor} is a dim meteor
 };
 
 struct Message {

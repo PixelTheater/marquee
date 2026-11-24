@@ -8,6 +8,7 @@
 #include "marquee/font.h"
 #include "marquee/geometry.h"
 #include "marquee/layout.h"
+#include "marquee/levels.h"
 #include "marquee/markup.h"
 #include "marquee/message.h"
 #include "marquee/player.h"
