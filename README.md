@@ -23,6 +23,16 @@ void loop() {
 }
 ```
 
+## Installing
+
+With PlatformIO, in `platformio.ini`:
+
+```ini
+lib_deps = https://github.com/PixelTheater/marquee.git#v0.1.0
+```
+
+Elsewhere, add `src/` to the include path and compile every `.cpp` under `src/`, as C++17.
+
 ## Displays
 
 A `Geometry` is a grid of character cells with unlit gaps between them:
@@ -250,7 +260,7 @@ options.
 The GIFs and the font data are generated and git-ignored, so build them first, then open the page in a browser:
 
 ```bash
-docs/build.sh    # docs/gifs/ (36 GIFs, about 7 MB) and docs/fonts.js, from the preview
+docs/build.sh    # docs/gifs/ (46 GIFs, about 11 MB) and docs/fonts.js, from the preview
 ```
 
 ## Tests
