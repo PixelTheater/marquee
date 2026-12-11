@@ -227,7 +227,8 @@ rows in `src/marquee/fonts/` directly.
 | `retro` | 4×6 | ASCII | retrotext; drawn by roseumteam, MIT via ninakali/flourish-pc |
 | `icons` | 4×6 | 12 media and music symbols | radio-retrofit-asc-tuner (MIT) |
 
-The licence texts are in [LICENSES/](LICENSES/).
+The fonts keep their own licences as well as marquee's MIT licence. The texts are in [LICENSES/](LICENSES/), and
+each font file says at the top where it came from.
 
 ## Desktop preview
 
