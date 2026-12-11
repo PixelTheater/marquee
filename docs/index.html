@@ -382,8 +382,8 @@ leds[i] = CRGB(d.r, d.g, d.b);       // leave FastLED's own brightness at 255</c
   <div class="intro">
     <div class="eyebrow">rp2354-message-sign-fw</div>
     <h2>The RP2354 sign</h2>
-    <p>The first project on marquee: a Raspberry Pi Pico 2 on the Pico carrier v1.1, driving one or two 5×7 modules (315 orange 0402 LEDs each, three TM5020A column drivers, a 74AHC595 for the rows). The firmware is the hardware side only; all the text work above is marquee.</p>
-    <p><span class="pill ok">builds · 21 tests pass</span> <span class="pill">not yet run on hardware</span></p>
+    <p>The first project on marquee: a Raspberry Pi Pico 2 on the Pico carrier v1.1, driving 5×7 modules (315 orange 0402 LEDs each, three TM5020A column drivers, a 74AHC595 for the rows): one or two side by side, or lines of them stacked. The firmware is the hardware side only; all the text work above is marquee.</p>
+    <p><span class="pill ok">builds · 25 tests pass</span> <span class="pill">not yet run on hardware</span></p>
   </div>
   <div class="cols">
     <div>
@@ -394,6 +394,7 @@ leds[i] = CRGB(d.r, d.g, d.b);       // leave FastLED's own brightness at 255</c
         <li>Four DMA channels loop the frame with no CPU. New pictures are double-buffered.</li>
         <li>Row by row, planes in the order 0, 2, 3, 4, 5, 6, 7, 1, with 2.5 µs and 3.5 µs of blanking at each row change (D1/D3).</li>
         <li>About 530 Hz refresh at a 1 µs LSB, 2.6 kHz at 100 ns.</li>
+        <li>Each module reads its LEDs from the canvas through marquee's <code>Tiling</code>, and a <code>LevelMap</code> turns their levels into duties.</li>
       </ul>
     </div>
     <div>
@@ -409,9 +410,10 @@ leds[i] = CRGB(d.r, d.g, d.b);       // leave FastLED's own brightness at 255</c
     <div>
       <h3>Control</h3>
       <ul class="tight">
-        <li>USB serial: <code>msg</code>, <code>add</code>, <code>bright</code>, <code>test</code>, <code>layout</code>, <code>mirror</code>, <code>lsb</code>, <code>cap</code>, <code>ports</code>, <code>status</code>.</li>
+        <li>USB serial: <code>msg</code>, <code>add</code>, <code>bright</code>, <code>gamma</code>, <code>floor</code>, <code>test</code>, <code>layout</code>, <code>gap</code>, <code>mirror</code>, <code>lsb</code>, <code>cap</code>, <code>ports</code>, <code>status</code>.</li>
         <li>BOOTSEL: short press for the next message, long press for the test patterns.</li>
-        <li>The layout comes from PSENSE at boot: one module per present port.</li>
+        <li>At boot the layout comes from PSENSE: one module per present port, side by side.</li>
+        <li><code>layout 0 1 / 0 1r</code> sets the rest: ports in reading order, <code>/</code> between lines, <code>r</code> for a module mounted upside down. <code>gap</code> sets the unlit rows between lines. Nothing is saved across a restart yet.</li>
         <li>The demo plays retrotext's messages the way retrotext did, between transitions and animations.</li>
       </ul>
     </div>
@@ -422,6 +424,8 @@ leds[i] = CRGB(d.r, d.g, d.b);       // leave FastLED's own brightness at 255</c
         <li>The scan timing over the cables, and ghosting at row changes.</li>
         <li>BUS_SENSE and PSENSE readings against a meter.</li>
         <li>The current estimate, refresh and flicker.</li>
+        <li>Stacked modules: whether 5 gap rows (from the board outline) look right for butted boards, with <code>test gaps</code>, and upside-down modules, with <code>test tiles</code>.</li>
+        <li>The floor: the dimmest duty that shows evenly across a module.</li>
       </ul>
     </div>
   </div>
@@ -471,7 +475,7 @@ leds[i] = CRGB(d.r, d.g, d.b);       // leave FastLED's own brightness at 255</c
 
 <footer>
   <span>Every animation on this page is a GIF from marquee's desktop preview, rendered from the library's own code. The font specimens and the tester draw from its font data. <code>docs/build.sh</code> rebuilds both.</span>
-  <span>As of November 2026, nothing has run on the RP2354 sign yet: its boards arrive late November.</span>
+  <span>As of December 2026, the firmware hasn't run on the RP2354 sign's boards yet; they shipped from JLC on 30 November.</span>
 </footer>
 
 </div>
