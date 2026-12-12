@@ -17,4 +17,5 @@
 #include "marquee/rng.h"
 #include "marquee/tiling.h"
 #include "marquee/transition.h"
+#include "marquee/version.h"
 #include "marquee/zones.h"

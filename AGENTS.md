@@ -37,6 +37,7 @@ animations. It is shared by the RP2354 message sign firmware and, later, RGB-mes
   - `render`: glyphs and effects.
   - `transition`, `animation`, `animations/`: transitions and animations.
   - `player`, `playlist`, `zones`: playback; zones give parts of a display a player each.
+  - `version`: `MARQUEE_VERSION`, which must match `library.json`.
 - `examples/preview/`: the desktop preview and its GIF writer. `--fonts FILE.js` dumps the fonts for the page.
 - `docs/`:
   - `index.html`: the overview page, hand-written;
@@ -46,4 +47,18 @@ animations. It is shared by the RP2354 message sign firmware and, later, RGB-mes
 
 ## Commits
 Imperative, with an area prefix: `fonts:`, `markup:`, `player:`, `levels:`, `transitions:`, `animations:`,
-`preview:`, `test:`, `docs:`, `build:`.
+`preview:`, `test:`, `docs:`, `build:`, `release:`.
+
+Every change someone using the library would notice adds a line under `[Unreleased]` in `CHANGELOG.md`, in the
+same commit.
+
+## Releases
+Semantic versions, tagged `vX.Y.Z`. While the major version is 0, a minor version may change the API. Projects
+pin a tag in `lib_deps`, so a change reaches them only in a release.
+1. In `CHANGELOG.md`, turn `[Unreleased]` into the new version and date, start an empty `[Unreleased]`, and
+   update the compare links at the bottom.
+2. Set the version in `library.json` and `src/marquee/version.h`; `pio test -e native` checks that they match.
+3. Set the tag in README's `lib_deps` line.
+4. Commit as `release: X.Y.Z`, tag it with `git tag -a vX.Y.Z`, and push `main` and the tag.
+5. `gh release create vX.Y.Z --title "marquee X.Y.Z"`, with that version's changelog section as the notes.
+6. Point the projects that use marquee at the new tag: the RP2354 sign firmware so far.

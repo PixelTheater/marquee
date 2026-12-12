@@ -28,10 +28,11 @@ void loop() {
 With PlatformIO, in `platformio.ini`:
 
 ```ini
-lib_deps = https://github.com/PixelTheater/marquee.git#v0.1.0
+lib_deps = https://github.com/PixelTheater/marquee.git#v0.1.1
 ```
 
-Elsewhere, add `src/` to the include path and compile every `.cpp` under `src/`, as C++17.
+Elsewhere, add `src/` to the include path and compile every `.cpp` under `src/`, as C++17. `MARQUEE_VERSION`
+(from `marquee.h`) says which version you have, and [CHANGELOG.md](CHANGELOG.md) what changed in each.
 
 ## Displays
 
