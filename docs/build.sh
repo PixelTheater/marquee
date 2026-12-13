@@ -2,7 +2,8 @@
 # Rebuilds what docs/index.html shows, from the library's own code through the desktop preview:
 #   docs/gifs/*.gif   every animation on the page
 #   docs/fonts.js     the fonts and the accent folding, for the font specimens and the type tester
-# Both are generated and git-ignored. Then open docs/index.html in a browser.
+# Both are generated and git-ignored. Then open docs/index.html in a browser. The pages workflow runs this to
+# publish the site, and the README shows some of the GIFs from there.
 #
 #   docs/build.sh
 #
@@ -88,5 +89,7 @@ used=$(grep -o 'src="gifs/[^"]*\.gif"' docs/index.html | sed 's/^src="gifs\///; 
 made=$(cd docs/gifs && ls -- *.gif | sort)
 for f in $(comm -23 <(echo "$used") <(echo "$made")); do echo "docs/index.html shows $f, which build.sh doesn't make" >&2; status=1; done
 for f in $(comm -13 <(echo "$used") <(echo "$made")); do echo "build.sh makes $f, which docs/index.html doesn't show" >&2; status=1; done
+readme=$(grep -o 'pixeltheater\.github\.io/marquee/gifs/[^"]*\.gif' README.md | sed 's/.*\///' | sort -u)
+for f in $(comm -23 <(echo "$readme") <(echo "$made")); do echo "README.md shows $f, which build.sh doesn't make" >&2; status=1; done
 echo "$(echo "$made" | wc -l | tr -d ' ') GIFs ($(du -sh docs/gifs | cut -f1)) and docs/fonts.js"
 exit $status

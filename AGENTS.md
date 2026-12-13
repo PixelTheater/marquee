@@ -39,9 +39,13 @@ animations. It is shared by the RP2354 message sign firmware and, later, RGB-mes
   - `player`, `playlist`, `zones`: playback; zones give parts of a display a player each.
   - `version`: `MARQUEE_VERSION`, which must match `library.json`.
 - `examples/preview/`: the desktop preview and its GIF writer. `--fonts FILE.js` dumps the fonts for the page.
-- `docs/`:
+- `docs/`: the site, https://pixeltheater.github.io/marquee/.
   - `index.html`: the overview page, hand-written;
-  - `build.sh`: makes its GIFs (`docs/gifs/`) and `docs/fonts.js`. Both are git-ignored.
+  - `api.html`: the API guide, hand-written: the layers, where the driver takes over, tiling, levels, settings
+    and the extension points. Its code examples are the real API: when one of them changes, change the page.
+  - `build.sh`: makes the overview's GIFs (`docs/gifs/`) and `docs/fonts.js`. Both are git-ignored. It fails if
+    the README shows a GIF it doesn't make.
+- `.github/workflows/pages.yml`: on every PR, runs the tests and builds the site; on `main`, also publishes it.
 - `README.md`: the user-facing reference (markup tags, transitions, fonts, provenance). Keep it in step with the
   code.
 
@@ -49,8 +53,8 @@ animations. It is shared by the RP2354 message sign firmware and, later, RGB-mes
 Imperative, with an area prefix: `fonts:`, `markup:`, `player:`, `levels:`, `transitions:`, `animations:`,
 `preview:`, `test:`, `docs:`, `build:`, `release:`.
 
-Every change someone using the library would notice adds a line under `[Unreleased]` in `CHANGELOG.md`, in the
-same commit.
+Work on a branch and open a PR; the `pages` workflow runs the tests and builds the site on it. Every change
+someone using the library would notice adds a line under `[Unreleased]` in `CHANGELOG.md`, in the same PR.
 
 ## Releases
 Semantic versions, tagged `vX.Y.Z`. While the major version is 0, a minor version may change the API. Projects
@@ -59,6 +63,7 @@ pin a tag in `lib_deps`, so a change reaches them only in a release.
    update the compare links at the bottom.
 2. Set the version in `library.json` and `src/marquee/version.h`; `pio test -e native` checks that they match.
 3. Set the tag in README's `lib_deps` line.
-4. Commit as `release: X.Y.Z`, tag it with `git tag -a vX.Y.Z`, and push `main` and the tag.
+4. Commit as `release: X.Y.Z` and merge it like any PR. Then tag the merged commit on `main` with
+   `git tag -a vX.Y.Z` and push the tag.
 5. `gh release create vX.Y.Z --title "marquee X.Y.Z"`, with that version's changelog section as the notes.
 6. Point the projects that use marquee at the new tag: the RP2354 sign firmware so far.
