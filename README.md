@@ -3,6 +3,13 @@
 Fonts, markup, scrolling, transitions and animations for LED character displays: the 5×7 and 6×8 modules of
 the RP2354 message sign, the WS2812 cells of RGB-message-block, RetroText's 4×6 boards, or a plain matrix.
 
+<img src="https://pixeltheater.github.io/marquee/gifs/hero.gif" alt="Two 5x7 modules: 'marquee' flips in letter by letter, 'text for LED signs' is typed behind a cursor, then 'fonts transitions' slides up with sparkle" width="642">
+
+**[The overview](https://pixeltheater.github.io/marquee/)** shows every display, mode, transition, effect and
+animation as a GIF, with the font specimens and a type tester. **[The API guide](https://pixeltheater.github.io/marquee/api.html)**
+maps how the library is put together and where your driver takes over. Every GIF here and there comes from the
+desktop preview, drawn by the library's own code.
+
 marquee has no hardware code. It draws each frame into a `Canvas`, and your display driver shows the canvas.
 It never reads a clock or waits: you pass the time in. So the same code runs on an RP2350, an ESP32, in the
 tests and in the desktop preview.
@@ -47,6 +54,8 @@ A `Geometry` is a grid of character cells with unlit gaps between them:
 | RetroText, three boards | `{4, 6, 0, 0, 18, 1}` |
 | a 32×8 matrix | `{32, 8, 0, 0, 1, 1}` |
 | two lines of two 5×7 modules, butted | `{5, 7, 1, 5, 18, 2}` |
+
+<img src="https://pixeltheater.github.io/marquee/gifs/disp-rgb32.gif" alt="RGB-message-block, 32 colour cells: 'RGB message block' dissolves in, then '32 cells of 5x7 WS2812' slides in, part of it in a rainbow" width="642">
 
 Drawing happens in virtual pixels, which include the gaps. Text that scrolls one virtual pixel per step moves at
 an even pace across the gap between cells, as it would on a sign with LEDs there. The driver maps virtual pixels
@@ -141,6 +150,8 @@ zones.update(now, canvas);
 if (zones[1].done()) zones[1].play(next_headline(), now);
 ```
 
+<img src="https://pixeltheater.github.io/marquee/gifs/zones.gif" alt="Two lines of two 5x7 modules: a clock on the top line, a news ticker scrolling along the bottom" width="642">
+
 For multi-line text there is also `{mode:roll}` and `{valign}` (below), and two test patterns for bringing up a
 display built from boards: `test-tiles` and `test-gaps`.
 
@@ -200,7 +211,12 @@ which then blinks), `dissolve` and `flip` (each cell spins through letters befor
 A transition only draws: given the old frame, the new frame and the progress `t`, it fills the output. It keeps
 no state, so every transition works with every kind of content. Add your own with `add_transition()`.
 
+<img src="https://pixeltheater.github.io/marquee/gifs/tr-flip.gif" alt="flip: HELLO to world, each cell spinning through letters" width="318"> <img src="https://pixeltheater.github.io/marquee/gifs/tr-type.gif" alt="type: HELLO to world, typed behind a cursor" width="318">
+<img src="https://pixeltheater.github.io/marquee/gifs/tr-dissolve.gif" alt="dissolve: HELLO to world" width="318"> <img src="https://pixeltheater.github.io/marquee/gifs/tr-slide-up.gif" alt="slide-up: HELLO to world" width="318">
+
 ## Animations
+
+<img src="https://pixeltheater.github.io/marquee/gifs/anim-meteor.gif" alt="the meteor animation on two 5x7 modules" width="642">
 
 `meteor`, `space`, and test patterns for bringing up a display:
 - `test-cols` and `test-rows`: one LED column or row at a time;
@@ -251,15 +267,20 @@ pio run -e preview
 `LevelMap`. Without it, the GIF shows the levels as marquee draws them. Run it with no arguments for the other
 options.
 
-## Overview page
+## Docs site
 
-[docs/index.html](docs/index.html) shows the library on one page:
+[pixeltheater.github.io/marquee](https://pixeltheater.github.io/marquee/) is `docs/`: the overview
+([docs/index.html](docs/index.html)) and the API guide ([docs/api.html](docs/api.html)). GitHub Actions builds
+it and publishes it on every push to `main` (`.github/workflows/pages.yml`). The overview shows the library on
+one page:
 - every display, mode, transition, effect and animation as a GIF;
 - a specimen of each font, and a type tester;
 - the markup reference;
 - where the code came from.
 
-The GIFs and the font data are generated and git-ignored, so build them first, then open the page in a browser:
+The GIFs and the font data are generated and git-ignored. To see the pages locally, build them first, then open
+`docs/index.html`. The GIFs in this README come from the site, so a GIF renamed in `build.sh` is renamed here too;
+`build.sh` checks that.
 
 ```bash
 docs/build.sh    # docs/gifs/ (46 GIFs, about 11 MB) and docs/fonts.js, from the preview

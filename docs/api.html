@@ -1,0 +1,700 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>marquee API guide</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Doto:wght@700;900&family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap">
+<style>
+/* Layout: the overview page's look (one reading column, dark LED "board" plates, IBM Plex with Doto headings);
+   here the plates hold diagrams and the layer stack reads top (what you call) to bottom (what it stands on). */
+:root {
+  --bg: #eceef1;
+  --surface: #f8f9fa;
+  --fg: #16181b;
+  --muted: #5b616a;
+  --line: #d3d7dc;
+  --accent: #c24c00;
+  --accent-soft: #f6e3d6;
+  --ok: #23824a;
+  --board: #0a0a0b;
+  --board-edge: #26272b;
+  --board-text: #b7b2ab;
+  --code-bg: #e2e5e9;
+  --font-display: "Doto", "IBM Plex Mono", ui-monospace, monospace;
+  --font-body: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --step-1: 1.25rem;
+  --step-3: 2.4rem;
+  --step-4: clamp(2.6rem, 8vw, 4.8rem);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #111214; --surface: #18191c; --fg: #e9e7e3; --muted: #9a9fa7; --line: #2b2d32;
+    --accent: #ff8a33; --accent-soft: #2c1d12; --ok: #4cc27a; --code-bg: #212328; color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --bg: #111214; --surface: #18191c; --fg: #e9e7e3; --muted: #9a9fa7; --line: #2b2d32;
+  --accent: #ff8a33; --accent-soft: #2c1d12; --ok: #4cc27a; --code-bg: #212328; color-scheme: dark;
+}
+
+body { background: var(--bg); color: var(--fg); font-family: var(--font-body); font-size: 16px; line-height: 1.6; }
+.wrap { max-width: 1080px; margin: 0 auto; padding-block: 2.5rem 4rem;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1, h2, h3 { text-wrap: balance; margin: 0; }
+h2 { font-family: var(--font-display); font-weight: 900; font-size: var(--step-3); line-height: 1.05; letter-spacing: 0.01em; }
+h3 { font-size: 1rem; font-weight: 600; }
+p { margin: 0; max-width: 68ch; }
+a { color: var(--accent); text-underline-offset: 3px; }
+a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+code { font-family: var(--font-mono); font-size: 0.88em; }
+:not(pre) > code { background: var(--code-bg); padding: 0.08em 0.35em; border-radius: 4px; }
+pre { margin: 0; background: var(--code-bg); border-radius: 8px; padding: 0.95rem 1.05rem; overflow-x: auto; font-size: 0.83rem; line-height: 1.55; min-width: 0; }
+pre .c { color: var(--muted); }
+.eyebrow { font-size: 0.75rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); font-weight: 500; }
+
+.hero { display: grid; gap: 1.2rem; padding-bottom: 2.25rem; border-bottom: 1px solid var(--line); }
+.hero h1 { font-family: var(--font-display); font-weight: 900; font-size: var(--step-4); line-height: 0.92; color: var(--accent); }
+.hero .lede { font-size: var(--step-1); max-width: 56ch; line-height: 1.5; }
+nav.site { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-bottom: 2rem; font-family: var(--font-mono); font-size: 0.85rem; }
+nav.site a { color: var(--muted); text-decoration: none; }
+nav.site a:hover { color: var(--accent); }
+nav.site a[aria-current="page"] { color: var(--fg); font-weight: 500; }
+nav.toc { display: flex; flex-wrap: wrap; gap: 0.4rem; }
+nav.toc a { text-decoration: none; color: var(--fg); border: 1px solid var(--line); border-radius: 999px; padding: 0.2rem 0.75rem; font-size: 0.85rem; background: var(--surface); }
+nav.toc a:hover { border-color: var(--accent); color: var(--accent); }
+
+section { display: grid; gap: 1.25rem; padding-block: 3rem 0; scroll-margin-top: 1rem; }
+.intro { display: grid; gap: 0.7rem; }
+
+.board { background: var(--board); border: 1px solid var(--board-edge); border-radius: 10px; padding: 14px; display: grid; gap: 10px; min-width: 0; margin: 0; }
+.board svg { display: block; width: 100%; max-width: 560px; height: auto; }
+.board figcaption { color: var(--board-text); font-size: 0.82rem; line-height: 1.45; }
+.board figcaption code { background: #1d1e21; color: #f0b27f; }
+
+/* The answer box */
+.answer { display: grid; gap: 1rem; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1.1rem 1.2rem; }
+.answer h3 { font-size: 1.05rem; }
+.status { display: grid; gap: 1rem 2rem; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); }
+.status > div { display: grid; gap: 0.45rem; align-content: start; min-width: 0; }
+ul.tight { margin: 0; padding-left: 1.1rem; display: grid; gap: 0.3rem; }
+ul.tight li { max-width: 64ch; }
+.pill { display: inline-block; font-size: 0.72rem; font-weight: 600; letter-spacing: 0.04em; padding: 0.05rem 0.5rem; border-radius: 999px; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.pill.ok { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+
+/* Tables */
+.table-scroll { overflow-x: auto; border: 1px solid var(--line); border-radius: 8px; background: var(--surface); }
+table { border-collapse: collapse; width: 100%; font-size: 0.88rem; }
+th, td { text-align: left; padding: 0.55rem 0.8rem; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-size: 0.72rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); font-weight: 500; white-space: nowrap; }
+tr:last-child td { border-bottom: 0; }
+td.what { font-weight: 600; min-width: 9rem; }
+td.api code, td.file code { white-space: nowrap; }
+tr.outside td { background: color-mix(in srgb, var(--accent-soft) 55%, transparent); }
+
+/* Layer stack: top is what you call, bottom is what everything stands on */
+.stack { display: grid; gap: 6px; }
+.layer { display: grid; grid-template-columns: minmax(0, 13rem) minmax(0, 1fr); gap: 0.4rem 1.2rem; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; padding: 0.8rem 1rem; }
+.layer .name { display: grid; gap: 0.1rem; align-content: start; }
+.layer .name b { font-family: var(--font-mono); font-size: 0.95rem; color: var(--accent); }
+.layer .name span { font-size: 0.8rem; color: var(--muted); }
+.layer .body { display: grid; gap: 0.35rem; min-width: 0; font-size: 0.9rem; }
+.layer .files { display: flex; flex-wrap: wrap; gap: 0.35rem; }
+.layer .files code { font-size: 0.8rem; }
+.layer.top { border-color: var(--accent); }
+.layer.driver { background: transparent; border-style: dashed; }
+.edge { display: flex; align-items: center; gap: 0.75rem; color: var(--muted); font-size: 0.78rem; letter-spacing: 0.1em; text-transform: uppercase; }
+.edge::before, .edge::after { content: ""; flex: 1; border-top: 2px dashed var(--accent); }
+@media (max-width: 620px) { .layer { grid-template-columns: minmax(0, 1fr); } }
+
+/* Two sides of the boundary */
+.sides { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); }
+.side { display: grid; gap: 0.6rem; align-content: start; min-width: 0; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; padding: 1rem 1.1rem; }
+.side.driver { background: transparent; border-style: dashed; }
+.side h3 { font-family: var(--font-mono); color: var(--accent); }
+
+/* Extension cards */
+.cards { display: grid; gap: 14px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); }
+.card { display: grid; gap: 0.55rem; align-content: start; min-width: 0; }
+.card h3 { font-family: var(--font-mono); font-size: 0.98rem; }
+.card p { font-size: 0.9rem; color: var(--muted); }
+
+ol.steps { margin: 0; padding-left: 1.3rem; display: grid; gap: 0.5rem; }
+ol.steps li { max-width: 70ch; }
+
+footer { margin-top: 3.5rem; padding-top: 1.25rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85rem; display: grid; gap: 0.4rem; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+<nav class="site" aria-label="Site"><a href="./">Overview</a><a href="api.html" aria-current="page">API guide</a><a href="https://github.com/PixelTheater/marquee">GitHub</a><a href="https://github.com/PixelTheater/marquee/releases/latest">Releases</a></nav>
+
+<header class="hero">
+  <div class="eyebrow">marquee · structure, boundaries, settings</div>
+  <h1>marquee API</h1>
+  <p class="lede">How the library is put together: its layers, where it stops and your display driver starts, and where each display's settings go. The headers in <code>src/marquee/</code> are the reference; this page is the map.</p>
+  <nav class="toc" aria-label="Sections">
+    <a href="#layers">Layers</a><a href="#boundary">The boundary</a><a href="#boards">Several boards</a><a href="#levels">Levels and duties</a><a href="#settings">Device settings</a><a href="#themes">Themes</a><a href="#extend">Adding your own</a><a href="#frame">What the player does</a><a href="#next">Not built yet</a><a href="#docs">Other docs</a>
+  </nav>
+</header>
+
+<section id="layers">
+  <div class="intro">
+    <div class="eyebrow">Layers</div>
+    <h2>Six layers, one header</h2>
+    <p><code>#include &lt;marquee.h&gt;</code> brings in all of it. Each layer uses only the ones below it, and nothing in any of them calls hardware or reads a clock. Most programs touch only the top layer, plus <code>Geometry</code> and <code>Canvas</code>; a driver also uses <code>Tiling</code> and <code>LevelMap</code>.</p>
+  </div>
+  <div class="stack">
+    <div class="layer top">
+      <div class="name"><b>Playback</b><span>uses everything below</span></div>
+      <div class="body">
+        <div class="files"><code>player.h</code><code>playlist.h</code><code>zones.h</code></div>
+        <span><code>Player</code>: <code>play(markup, now)</code>, <code>update(now, canvas)</code>, <code>done()</code>, <code>skip(now)</code>, plus the settings below; <code>set_tiling()</code> tells it the boards, for the test patterns. <code>ScrollPlan</code>: scroll and roll position as a function of time. <code>Playlist</code>: messages in order or shuffled. <code>Zones</code>: a player for each rectangle of cells.</span>
+      </div>
+    </div>
+    <div class="layer">
+      <div class="name"><b>Layout and drawing</b><span>uses messages, fonts, display model</span></div>
+      <div class="body">
+        <div class="files"><code>layout.h</code><code>render.h</code></div>
+        <span><code>paginate()</code> word-wraps a section into <code>Page</code>s, across every line of the display; <code>make_strip()</code> lays it out as one <code>Strip</code> for scrolling. <code>FontChain</code> finds each glyph; <code>draw_placed()</code> draws styled characters and their effects.</span>
+      </div>
+    </div>
+    <div class="layer">
+      <div class="name"><b>Motion</b><span>uses fonts, display model only</span></div>
+      <div class="body">
+        <div class="files"><code>transition.h</code><code>animation.h</code><code>animations/</code></div>
+        <span>Transitions are plain functions of (from, to, t), found by name in a registry. Animations are classes with state, made fresh each time they play. Neither knows about messages, so either works with any content.</span>
+      </div>
+    </div>
+    <div class="layer">
+      <div class="name"><b>Messages</b><span>uses fonts, display model</span></div>
+      <div class="body">
+        <div class="files"><code>message.h</code><code>markup.h</code></div>
+        <span><code>Markup::parse()</code> turns text with <code>{tags}</code> into a <code>Message</code>: characters (<code>Element</code>s) with a <code>Style</code> each, split into <code>Section</code>s that carry mode, transition, speed, alignment across and down, and hold. <code>Defaults</code> is what a message starts with.</span>
+      </div>
+    </div>
+    <div class="layer">
+      <div class="name"><b>Fonts</b><span>no dependencies</span></div>
+      <div class="body">
+        <div class="files"><code>font.h</code><code>fonts/</code></div>
+        <span><code>Font</code> is plain data: rows of bytes plus a code-point map. <code>find_font()</code> and <code>register_font()</code> by name; <code>fold_accent()</code> and <code>next_utf8()</code> for text.</span>
+      </div>
+    </div>
+    <div class="layer">
+      <div class="name"><b>Display model</b><span>no dependencies</span></div>
+      <div class="body">
+        <div class="files"><code>geometry.h</code><code>color.h</code><code>canvas.h</code><code>tiling.h</code><code>levels.h</code><code>rng.h</code></div>
+        <span><code>Geometry</code>: cells, gaps and the virtual-to-LED mapping. <code>Rgb</code> with its level already applied. <code>Canvas</code>: one frame of virtual pixels. <code>Tiling</code>: the boards the display is built from, and which way up. <code>LevelMap</code> and the named levels: perceptual levels to LED duties. <code>Rng</code> and <code>hash()</code>: seeded randomness, the same on every platform.</span>
+      </div>
+    </div>
+    <div class="edge" role="separator">Canvas: the boundary</div>
+    <div class="layer driver">
+      <div class="name"><b>Your driver</b><span>outside marquee</span></div>
+      <div class="body">
+        <span>Reads the canvas through the tiling, turns levels into duties with a <code>LevelMap</code>, and lights LEDs: the RP2354 sign's PIO scan, WS2812s through FastLED, an IS31FL3737 over I²C, or a GIF writer in the preview.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="boundary">
+  <div class="intro">
+    <div class="eyebrow">The boundary</div>
+    <h2>marquee stops at the canvas</h2>
+    <p>A canvas holds virtual pixels: the cells and the unlit gaps between them. Text moves through a gap at the same pace as across a cell, as it does on the real sign, where there is no LED in the gap. The driver asks <code>Geometry</code> which LED each virtual pixel is.</p>
+  </div>
+  <figure class="board">
+    <svg viewBox="0 0 474 242" role="img" aria-label="Three 5 by 7 cells showing Hi!, with one unlit gap column between cells; virtual x runs 0 to 16, led_x runs 0 to 14 and is minus 1 in the two gaps" font-family="IBM Plex Mono, ui-monospace, monospace">
+    <text x="147.0" y="16" text-anchor="middle" font-size="11" fill="#b7b2ab">cell_left(0) = 0</text>
+    <text x="279.0" y="16" text-anchor="middle" font-size="11" fill="#b7b2ab">cell_left(1) = 6</text>
+    <text x="411.0" y="16" text-anchor="middle" font-size="11" fill="#b7b2ab">cell_left(2) = 12</text>
+    <rect x="205" y="26" width="16" height="162" rx="3" fill="none" stroke="#ff8a33" stroke-opacity="0.55" stroke-dasharray="3 3"/>
+    <rect x="337" y="26" width="16" height="162" rx="3" fill="none" stroke="#ff8a33" stroke-opacity="0.55" stroke-dasharray="3 3"/>
+    <circle cx="103.0" cy="41.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="125.0" cy="41.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="147.0" cy="41.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="169.0" cy="41.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="191.0" cy="41.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="235.0" cy="41.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="257.0" cy="41.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="279.0" cy="41.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="301.0" cy="41.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="323.0" cy="41.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="367.0" cy="41.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="389.0" cy="41.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="411.0" cy="41.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="433.0" cy="41.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="455.0" cy="41.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="103.0" cy="63.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="125.0" cy="63.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="147.0" cy="63.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="169.0" cy="63.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="191.0" cy="63.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="235.0" cy="63.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="257.0" cy="63.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="279.0" cy="63.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="301.0" cy="63.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="323.0" cy="63.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="367.0" cy="63.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="389.0" cy="63.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="411.0" cy="63.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="433.0" cy="63.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="455.0" cy="63.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="103.0" cy="85.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="125.0" cy="85.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="147.0" cy="85.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="169.0" cy="85.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="191.0" cy="85.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="235.0" cy="85.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="257.0" cy="85.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="279.0" cy="85.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="301.0" cy="85.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="323.0" cy="85.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="367.0" cy="85.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="389.0" cy="85.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="411.0" cy="85.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="433.0" cy="85.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="455.0" cy="85.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="103.0" cy="107.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="125.0" cy="107.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="147.0" cy="107.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="169.0" cy="107.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="191.0" cy="107.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="235.0" cy="107.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="257.0" cy="107.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="279.0" cy="107.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="301.0" cy="107.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="323.0" cy="107.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="367.0" cy="107.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="389.0" cy="107.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="411.0" cy="107.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="433.0" cy="107.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="455.0" cy="107.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="103.0" cy="129.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="125.0" cy="129.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="147.0" cy="129.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="169.0" cy="129.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="191.0" cy="129.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="235.0" cy="129.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="257.0" cy="129.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="279.0" cy="129.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="301.0" cy="129.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="323.0" cy="129.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="367.0" cy="129.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="389.0" cy="129.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="411.0" cy="129.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="433.0" cy="129.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="455.0" cy="129.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="103.0" cy="151.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="125.0" cy="151.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="147.0" cy="151.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="169.0" cy="151.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="191.0" cy="151.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="235.0" cy="151.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="257.0" cy="151.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="279.0" cy="151.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="301.0" cy="151.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="323.0" cy="151.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="367.0" cy="151.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="389.0" cy="151.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="411.0" cy="151.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="433.0" cy="151.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="455.0" cy="151.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="103.0" cy="173.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="125.0" cy="173.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="147.0" cy="173.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="169.0" cy="173.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="191.0" cy="173.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="235.0" cy="173.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="257.0" cy="173.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="279.0" cy="173.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="301.0" cy="173.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="323.0" cy="173.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="367.0" cy="173.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="389.0" cy="173.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="411.0" cy="173.0" r="8.4" fill="#ff6e00"/>
+    <circle cx="433.0" cy="173.0" r="8.4" fill="#2a1a10"/>
+    <circle cx="455.0" cy="173.0" r="8.4" fill="#2a1a10"/>
+    <text x="82" y="206" text-anchor="end" font-size="12" fill="#b7b2ab">virtual x</text>
+    <text x="82" y="230" text-anchor="end" font-size="12" fill="#b7b2ab">led_x(x)</text>
+    <text x="103.0" y="206" text-anchor="middle" font-size="12" fill="#f2ede6">0</text>
+    <text x="103.0" y="230" text-anchor="middle" font-size="12" fill="#f2ede6">0</text>
+    <text x="125.0" y="206" text-anchor="middle" font-size="12" fill="#f2ede6">1</text>
+    <text x="125.0" y="230" text-anchor="middle" font-size="12" fill="#f2ede6">1</text>
+    <text x="147.0" y="206" text-anchor="middle" font-size="12" fill="#f2ede6">2</text>
+    <text x="147.0" y="230" text-anchor="middle" font-size="12" fill="#f2ede6">2</text>
+    <text x="169.0" y="206" text-anchor="middle" font-size="12" fill="#f2ede6">3</text>
+    <text x="169.0" y="230" text-anchor="middle" font-size="12" fill="#f2ede6">3</text>
+    <text x="191.0" y="206" text-anchor="middle" font-size="12" fill="#f2ede6">4</text>
+    <text x="191.0" y="230" text-anchor="middle" font-size="12" fill="#f2ede6">4</text>
+    <text x="213.0" y="206" text-anchor="middle" font-size="12" fill="#f2ede6">5</text>
+    <text x="213.0" y="230" text-anchor="middle" font-size="12" fill="#ff8a33">−1</text>
+    <text x="235.0" y="206" text-anchor="middle" font-size="12" fill="#f2ede6">6</text>
+    <text x="235.0" y="230" text-anchor="middle" font-size="12" fill="#f2ede6">5</text>
+    <text x="257.0" y="206" text-anchor="middle" font-size="12" fill="#f2ede6">7</text>
+    <text x="257.0" y="230" text-anchor="middle" font-size="12" fill="#f2ede6">6</text>
+    <text x="279.0" y="206" text-anchor="middle" font-size="12" fill="#f2ede6">8</text>
+    <text x="279.0" y="230" text-anchor="middle" font-size="12" fill="#f2ede6">7</text>
+    <text x="301.0" y="206" text-anchor="middle" font-size="12" fill="#f2ede6">9</text>
+    <text x="301.0" y="230" text-anchor="middle" font-size="12" fill="#f2ede6">8</text>
+    <text x="323.0" y="206" text-anchor="middle" font-size="12" fill="#f2ede6">10</text>
+    <text x="323.0" y="230" text-anchor="middle" font-size="12" fill="#f2ede6">9</text>
+    <text x="345.0" y="206" text-anchor="middle" font-size="12" fill="#f2ede6">11</text>
+    <text x="345.0" y="230" text-anchor="middle" font-size="12" fill="#ff8a33">−1</text>
+    <text x="367.0" y="206" text-anchor="middle" font-size="12" fill="#f2ede6">12</text>
+    <text x="367.0" y="230" text-anchor="middle" font-size="12" fill="#f2ede6">10</text>
+    <text x="389.0" y="206" text-anchor="middle" font-size="12" fill="#f2ede6">13</text>
+    <text x="389.0" y="230" text-anchor="middle" font-size="12" fill="#f2ede6">11</text>
+    <text x="411.0" y="206" text-anchor="middle" font-size="12" fill="#f2ede6">14</text>
+    <text x="411.0" y="230" text-anchor="middle" font-size="12" fill="#f2ede6">12</text>
+    <text x="433.0" y="206" text-anchor="middle" font-size="12" fill="#f2ede6">15</text>
+    <text x="433.0" y="230" text-anchor="middle" font-size="12" fill="#f2ede6">13</text>
+    <text x="455.0" y="206" text-anchor="middle" font-size="12" fill="#f2ede6">16</text>
+    <text x="455.0" y="230" text-anchor="middle" font-size="12" fill="#f2ede6">14</text>
+    </svg>
+    <figcaption>Three cells of the 5×7 module, <code>Geometry{5, 7, 1, 0, 3, 1}</code>: 17 virtual columns, 15 LED columns. <code>led_x()</code> returns −1 in a gap; <code>cell_left(col)</code> gives each cell's first virtual column.</figcaption>
+  </figure>
+  <div class="sides">
+    <div class="side">
+      <h3>marquee does</h3>
+      <ul class="tight">
+        <li>Parses markup, and warns about tags it doesn't know.</li>
+        <li>Lays text out on the cell grid, as pages, a scrolling strip or lines that roll.</li>
+        <li>Times pages, scrolls, steps and pauses from the time you pass in.</li>
+        <li>Finds a glyph for every character: fallback fonts, then the letter without its accent, then <code>?</code>.</li>
+        <li>Draws effects, transitions and animations.</li>
+        <li>Writes <code>Rgb</code> into the canvas in perceptual levels, each character's level applied. A single-colour display reads <code>level()</code>, the brightest channel.</li>
+        <li>Gives the driver two helpers: <code>Tiling</code>, the pixel each board LED shows, and <code>LevelMap</code>, levels to duties.</li>
+      </ul>
+    </div>
+    <div class="side driver">
+      <h3>Your driver does</h3>
+      <ul class="tight">
+        <li>Keeps the clock, and calls <code>update(now, canvas)</code> as often as it redraws.</li>
+        <li>Walks its own LEDs and asks the tiling which pixel each shows (or <code>led_x()</code> and <code>led_y()</code> on a single board).</li>
+        <li>Keeps a <code>LevelMap</code> with the user's brightness, gamma and floor, and calls it for every LED.</li>
+        <li>Wiring: ports, chain order, column and colour order, the chip's protocol.</li>
+        <li>Refresh and double buffering.</li>
+        <li>Current and power limits.</li>
+      </ul>
+    </div>
+  </div>
+  <div class="cards">
+    <div class="card">
+      <h3>One board: walk the canvas</h3>
+<pre><code>void show(const marquee::Canvas&amp; c) {
+  const marquee::Geometry&amp; g = c.geometry();
+  for (int y = 0; y &lt; c.height(); ++y) {
+    for (int x = 0; x &lt; c.width(); ++x) {
+      int lx = g.led_x(x), ly = g.led_y(y);
+      if (lx &lt; 0 || ly &lt; 0) continue;  <span class="c">// a gap: no LED here</span>
+      set_led(lx, ly, c.get(x, y));    <span class="c">// yours: levels.duty(), colour order</span>
+    }
+  }
+}</code></pre>
+    </div>
+    <div class="card">
+      <h3>The RP2354 sign: one module's duties</h3>
+<pre><code><span class="c">// rp2354-message-sign-fw, src/sign/duty.cpp</span>
+void module_duty(const marquee::Canvas&amp; c, const marquee::Tiling&amp; t,
+                 int m, const marquee::LevelMap&amp; levels, uint8_t* out) {
+  const int cols = t.led_width(m), rows = t.led_height(m);
+  for (int r = 0; r &lt; rows; ++r) {
+    for (int col = 0; col &lt; cols; ++col) {
+      marquee::Point p = t.pixel(m, col, r);
+      out[r * cols + col] = levels.duty(c.get(p.x, p.y).level());
+    }
+  }
+}</code></pre>
+      <p>Tile <code>m</code> is module <code>m</code>, so a module stacked below or mounted upside down needs no code of its own. The <code>LevelMap</code> applies the user's brightness, gamma 2.2 and the floor. The firmware's 1.1 A per-port current cap scales the duties after that; the cap and the scan are not in marquee.</p>
+    </div>
+  </div>
+  <p>Three rules in <code>AGENTS.md</code> keep this boundary: no <code>Arduino.h</code>, <code>millis()</code>, <code>delay()</code> or FastLED in <code>src/</code>; randomness only from a seed; and transitions keep no state. They are why the tests and the preview run the same code as the sign.</p>
+</section>
+
+<section id="boards">
+  <div class="intro">
+    <div class="eyebrow">Several boards</div>
+    <h2>Many boards, one display</h2>
+    <p>Boards side by side or stacked are still one <code>Geometry</code>: every cell across, every line down, with <code>gap_y</code> unlit rows between the lines. One player draws all of it, so pages wrap across the lines, and transitions and animations use the whole height. A <code>Tiling</code> says where each board sits and which way up, and the driver reads each board's LEDs through it.</p>
+  </div>
+  <figure class="board">
+    <svg viewBox="0 0 554 262" role="img" aria-label="Four 5 by 7 modules in two lines of two, with a band of unlit gap rows between the lines. Each module is a tile numbered 0 to 3 in reading order, with an orange dot at its LED 0,0. Tile 3 is upside down: its dot is at the bottom-right corner of the display." font-family="IBM Plex Mono, ui-monospace, monospace">
+    <rect x="24" y="34" width="250" height="66" rx="5" fill="#141517" stroke="#3a3b40"/>
+    <rect x="32.0" y="42" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="58.4" y="42" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="84.9" y="42" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="111.3" y="42" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="137.8" y="42" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="164.2" y="42" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="190.7" y="42" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="217.1" y="42" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="243.6" y="42" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <text x="28" y="25" font-size="12" fill="#f2ede6">tile 0</text>
+    <circle cx="35" cy="45" r="4.5" fill="#ff6e00"/>
+    <path d="M44 45 h22 m-6 -4 l6 4 l-6 4" stroke="#ff8a33" stroke-width="1.6" fill="none"/>
+    <rect x="284" y="34" width="250" height="66" rx="5" fill="#141517" stroke="#3a3b40"/>
+    <rect x="292.0" y="42" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="318.4" y="42" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="344.9" y="42" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="371.3" y="42" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="397.8" y="42" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="424.2" y="42" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="450.7" y="42" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="477.1" y="42" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="503.6" y="42" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <text x="288" y="25" font-size="12" fill="#f2ede6">tile 1</text>
+    <circle cx="295" cy="45" r="4.5" fill="#ff6e00"/>
+    <path d="M304 45 h22 m-6 -4 l6 4 l-6 4" stroke="#ff8a33" stroke-width="1.6" fill="none"/>
+    <rect x="24" y="146" width="250" height="66" rx="5" fill="#141517" stroke="#3a3b40"/>
+    <rect x="32.0" y="154" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="58.4" y="154" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="84.9" y="154" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="111.3" y="154" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="137.8" y="154" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="164.2" y="154" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="190.7" y="154" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="217.1" y="154" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="243.6" y="154" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <text x="28" y="230" font-size="12" fill="#f2ede6">tile 2</text>
+    <circle cx="35" cy="157" r="4.5" fill="#ff6e00"/>
+    <path d="M44 157 h22 m-6 -4 l6 4 l-6 4" stroke="#ff8a33" stroke-width="1.6" fill="none"/>
+    <rect x="284" y="146" width="250" height="66" rx="5" fill="#141517" stroke="#3a3b40"/>
+    <rect x="292.0" y="154" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="318.4" y="154" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="344.9" y="154" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="371.3" y="154" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="397.8" y="154" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="424.2" y="154" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="450.7" y="154" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="477.1" y="154" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <rect x="503.6" y="154" width="22.4" height="50" rx="2" fill="#2a1a10"/>
+    <text x="288" y="230" font-size="12" fill="#f2ede6">tile 3 · rot180</text>
+    <circle cx="523" cy="201" r="4.5" fill="#ff6e00"/>
+    <path d="M514 201 h-22 m6 -4 l-6 4 l6 4" stroke="#ff8a33" stroke-width="1.6" fill="none"/>
+    <rect x="24" y="106" width="510" height="34" rx="3" fill="none" stroke="#ff8a33" stroke-opacity="0.55" stroke-dasharray="3 3"/>
+    <text x="279.0" y="127.0" text-anchor="middle" font-size="12" fill="#b7b2ab">gap_y = 5 unlit rows between the lines</text>
+    </svg>
+    <figcaption>Two lines of two 5×7 modules, <code>Geometry{5, 7, 1, 5, 18, 2}</code>. Tiles are numbered in reading order; the dot is each board's LED (0, 0) as mounted, and the arrow its x. Tile 3 is upside down, so its LED (0, 0) shows the display's bottom-right pixel: <code>pixel(3, 0, 0)</code> is (106, 18).</figcaption>
+  </figure>
+  <div class="cards">
+    <div class="card">
+      <h3>Tiling: board LEDs to pixels</h3>
+<pre><code>marquee::Geometry g{5, 7, 1, 5, 18, 2};    <span class="c">// butted 5x7 boards</span>
+marquee::Tiling tiles(g, {{0, 0, 9, 1}, {9, 0, 9, 1},
+                          {0, 1, 9, 1}, {9, 1, 9, 1, true}});
+player.set_tiling(tiles);                  <span class="c">// for {anim:test-tiles}</span>
+
+marquee::Point p = tiles.pixel(3, 0, 0);   <span class="c">// (106, 18)</span>
+auto led = tiles.led(0, 12);               <span class="c">// board 2, LED (0, 0)</span></code></pre>
+      <p>A <code>Tile</code> is its top-left cell, its size in cells and <code>rot180</code>. <code>Tiling::grid(g, 9, 1)</code> makes boards of 9 cells in reading order. LEDs count from the board's top-left as mounted, gaps not counted: a 5×7 module is 45 × 7. <code>valid()</code> refuses overlaps and tiles outside the display, and <code>set_tiling()</code> returns false for them. Cells with no tile stay dark.</p>
+    </div>
+    <div class="card">
+      <h3>Zones: a player for each rectangle</h3>
+<pre><code>marquee::Zones zones(g);
+zones.add({0, 0, 18, 1}).play("{align:center}12:45", now);
+zones.add({0, 1, 18, 1}).play("{mode:scroll}the news ...", now);
+<span class="c">// each frame:</span>
+zones.update(now, canvas);
+if (zones[1].done()) zones[1].play(next_headline(), now);</code></pre>
+      <p>A clock on the top line and a ticker below. Each zone's player sees a display of just its cells, with the same cell size and gaps, so its text lines up with the rest. Where zones overlap, the one added last shows; cells outside every zone stay dark.</p>
+    </div>
+  </div>
+  <p>For text on several lines there is also <code>{mode:roll}</code>, which moves the lines up through the gap and holds each one, and <code>{valign}</code>. Two test patterns help bring up a display built from boards: <code>test-tiles</code> lights each board in turn with its number and an arrow up, and <code>test-gaps</code> sweeps every column and row, gaps included, at an even pace only if <code>gap_x</code> and <code>gap_y</code> match the hardware.</p>
+</section>
+
+<section id="levels">
+  <div class="intro">
+    <div class="eyebrow">Levels and duties</div>
+    <h2>Levels in, duties out</h2>
+    <p>Everything marquee draws is in perceptual levels, 0–255, as on a screen: 128 looks about half as bright as 255. LEDs are linear in their duty, so the driver needs gamma. <code>LevelMap</code> is that step, the same for the 5×7 scan and for FastLED, so a level looks the same on both.</p>
+  </div>
+  <div class="cards">
+    <div class="card">
+      <h3>In the driver</h3>
+<pre><code>marquee::LevelMap levels;            <span class="c">// gamma 2.2, brightness 255, floor 1</span>
+levels.set_brightness(96);           <span class="c">// the user's setting, perceptual</span>
+
+duty[i] = levels.duty(px.level());   <span class="c">// a single-colour display</span>
+marquee::Rgb d = levels.duty(px);    <span class="c">// RGB: each channel</span>
+leds[i] = CRGB(d.r, d.g, d.b);       <span class="c">// FastLED's own brightness stays 255</span></code></pre>
+      <p>Brightness goes before gamma, so it dims the way the levels do. FastLED's <code>setBrightness()</code> scales the duty after gamma: at 128 it looks about 73% as bright, not half.</p>
+    </div>
+    <div class="card">
+      <h3>The named levels as duties</h3>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Brightness</th><th>bright</th><th>normal</th><th>dim</th><th>faint</th></tr></thead>
+          <tbody>
+            <tr><td>255</td><td>255</td><td>91</td><td>12</td><td>1</td></tr>
+            <tr><td>128</td><td>56</td><td>20</td><td>3</td><td>1</td></tr>
+            <tr><td>40</td><td>4</td><td>2</td><td>1</td><td>1</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p>The floor is the lowest duty anything lit gets, so faint text stays visible at low brightness; set it to the dimmest duty the hardware shows evenly. At low brightness 8-bit duties run out and the named levels meet at the floor one by one. On RGB the floor lifts a colour's brightest channel, and the others keep their share of its light, so a dim colour keeps its hue as far as 8 bits allow.</p>
+    </div>
+  </div>
+  <p>The levels come from markup: plain text is <code>normal</code> (160), <code>{b}</code> is <code>bright</code> (255), <code>{b:dim}</code> 64 and <code>{b:faint}</code> 24. An animation draws up to <code>bright</code>, and a <code>{b}</code> open at its tag scales it: <code>{b:dim}{anim:meteor}</code> is a meteor no brighter than dim text.</p>
+</section>
+
+<section id="settings">
+  <div class="intro">
+    <div class="eyebrow">Device settings</div>
+    <h2>Where each display's settings go</h2>
+    <p>All of them are set in code: on the <code>Player</code>, in a <code>Tiling</code> or <code>LevelMap</code>, or in a registry. The shaded rows belong to the driver.</p>
+  </div>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Setting</th><th>Where</th><th>Examples</th></tr></thead>
+      <tbody>
+        <tr><td class="what">Cell size, gaps, cells across and down</td><td class="api"><code>Geometry{cell_w, cell_h, gap_x, gap_y, cols, rows}</code>, passed to <code>Player(g)</code> and <code>Canvas(g)</code>. A new geometry needs a new player.</td><td>RP2354 sign <code>{5, 7, 1, 0, 9, 1}</code> per module, 18 cells for two · RGB-message-block <code>{5, 7, 0, 0, 32, 1}</code> · RetroText <code>{4, 6, 0, 0, 18, 1}</code> · a 32×8 matrix <code>{32, 8, 0, 0, 1, 1}</code> · two lines of two 5×7 modules, butted <code>{5, 7, 1, 5, 18, 2}</code></td></tr>
+        <tr><td class="what">The boards: where each sits, which way up</td><td class="api"><code>Tiling(g, {Tile...})</code> or <code>Tiling::grid(g, cols, rows)</code>; <code>player.set_tiling(t)</code>, and the driver reads through the same tiling</td><td>The sign: a tile per module, from its <code>layout</code> command · <code>rot180</code> for a module mounted upside down</td></tr>
+        <tr><td class="what">Parts of the display</td><td class="api"><code>Zones(g)</code>; <code>zones.add(cells)</code> returns that zone's <code>Player</code></td><td>A clock on the top line, a ticker below</td></tr>
+        <tr><td class="what">Base font</td><td class="api"><code>Player(g, &amp;font)</code>, or <code>player.fonts().set_base(&amp;font)</code></td><td><code>classic5x7</code> (the default) · <code>classic5x8</code> on the 6×8 module · <code>modern4x6</code> on RetroText</td></tr>
+        <tr><td class="what">Fallback fonts</td><td class="api"><code>player.fonts().set_fallbacks({...})</code></td><td>Default <code>{&amp;icons4x6}</code>, which is why <code>{icon:note}</code> works in every font</td></tr>
+        <tr><td class="what">Colour or single colour</td><td class="api"><code>player.set_monochrome(true)</code></td><td>The sign: on, and the driver reads <code>level()</code>; <code>{fx:rainbow}</code> becomes a brightness wave. RGB-message-block: off.</td></tr>
+        <tr><td class="what">Randomness</td><td class="api"><code>player.set_seed(n)</code></td><td>Sparkle, dissolve and the animations. The same seed gives the same frames everywhere.</td></tr>
+        <tr><td class="what">How messages start</td><td class="api"><code>player.defaults()</code>: a <code>Defaults</code> with a <code>Section</code> and a <code>Style</code>. Applies to <code>play(string)</code>; <code>play(Message)</code> uses the message as parsed.</td><td>Mode, alignment across and down, scroll range, speed, transition and its duration, page hold, emphasis rule · font, colour, level, effect, inverse</td></tr>
+        <tr><td class="what">Your own tags</td><td class="api"><code>player.markup().add_tag(name, fn)</code>, per player</td><td><code>{time}</code>, <code>{temp:outside}</code></td></tr>
+        <tr><td class="what">Your own fonts, transitions, animations</td><td class="api"><code>register_font()</code>, <code>add_transition()</code>, <code>add_animation()</code>: global, shared by every player, found by name in markup</td><td><code>{font:tiny}</code>, <code>{tr:curtain}</code>, <code>{anim:blink}</code></td></tr>
+        <tr><td class="what">Brightness levels</td><td class="api">Fixed: <code>level::bright</code> 255, <code>normal</code> 160, <code>dim</code> 64, <code>faint</code> 24. Perceptual, before gamma.</td><td><code>{b}</code> is bright, plain text normal · <code>{emph:caps}</code>: capitals bright, numbers normal, other words dim · <code>{b:dim}{anim:meteor}</code>: an animation at the level of its <code>{b}</code></td></tr>
+        <tr><td class="what">Levels to duties: brightness, gamma, floor</td><td class="api"><code>LevelMap(gamma, brightness, floor)</code>, kept by the driver: <code>set_brightness()</code>, <code>set_gamma()</code>, <code>set_floor()</code></td><td>The sign: its <code>bright</code>, <code>gamma</code> and <code>floor</code> commands · FastLED: copy <code>levels.duty(px)</code> into the <code>CRGB</code>, and leave FastLED's brightness at 255</td></tr>
+        <tr class="outside"><td class="what">Wiring</td><td class="api">Driver</td><td>The sign's ports and chain places (<code>layout 0 1 / 0 1r</code>), its <code>col_to_out()</code> and its <code>mirror</code> command · the LED order of a FastLED strip</td></tr>
+        <tr class="outside"><td class="what">Power and current</td><td class="api">Driver</td><td>The sign's 1.1 A per-port cap, its ramp and its sag back-off</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+
+<section id="themes">
+  <div class="intro">
+    <div class="eyebrow">Themes</div>
+    <h2>No theme object, yet</h2>
+    <p>A display's look comes from three things on its player: <code>defaults()</code>, the font chain and the colour setting. To give a display a house style today, write a function that sets them. The brightness levels and the colour names <code>{c:…}</code> knows are the same for every display.</p>
+  </div>
+<pre><code>void house_style(marquee::Player&amp; p) {
+  marquee::Defaults&amp; d = p.defaults();
+  d.section.transition = marquee::find_transition("slide-up");
+  d.section.align = marquee::Align::center;
+  d.section.cps = 7;                      <span class="c">// reading and scroll speed, characters per second</span>
+  d.style.level = marquee::level::dim;    <span class="c">// text starts dim; {b} makes it bright</span>
+  d.style.color = {255, 176, 0};          <span class="c">// amber, on a colour display</span>
+}</code></pre>
+  <p>Markup in a message still wins over these defaults: <code>{tr:flip}</code> or <code>{align:left}</code> in the text replace them for that section, and later sections inherit from the one before.</p>
+</section>
+
+<section id="extend">
+  <div class="intro">
+    <div class="eyebrow">Adding your own</div>
+    <h2>Four extension points</h2>
+    <p>Each is reached by name from markup. These were compiled and run against the library while this page was written.</p>
+  </div>
+  <div class="cards">
+    <div class="card">
+      <h3>A tag: add_tag</h3>
+<pre><code>player.markup().add_tag("temp", [](std::string_view where) {
+  return std::string(where == "outside" ? "-3" : "21") + "°C";
+});
+<span class="c">// "{temp:outside} out" shows -3°C out</span></code></pre>
+      <p>Its text goes in as plain characters, in the style around the tag. It can't return markup.</p>
+    </div>
+    <div class="card">
+      <h3>A font: register_font</h3>
+<pre><code>const marquee::Font tiny = {"tiny", 3, 5, 0x20, 95, 0, 95,
+                            kRows, nullptr, 0};
+marquee::register_font(&amp;tiny);
+<span class="c">// {font:tiny}abc{/font}</span></code></pre>
+      <p>Name, width (up to 8) and height, the first code point and how many follow, the first glyph's index, the glyph count, the rows (bit 7 is the leftmost pixel), and a sorted map for code points outside the range.</p>
+    </div>
+    <div class="card">
+      <h3>A transition: add_transition</h3>
+<pre><code>void curtain(const marquee::TransitionFrame&amp; f) {
+  int w = f.out.width(), half = w / 2;
+  int open = static_cast&lt;int&gt;(f.t * half + 0.5f);
+  for (int y = 0; y &lt; f.out.height(); ++y)
+    for (int x = 0; x &lt; w; ++x) {
+      bool opened = x &gt;= half - open &amp;&amp; x &lt; half + open;
+      f.out.set(x, y, (opened ? f.to : f.from).get(x, y));
+    }
+}
+marquee::add_transition({"curtain", curtain, 600, 0});
+<span class="c">// {tr:curtain}: 600 ms, plus 0 per lit cell</span></code></pre>
+      <p>A plain function of the old frame, the new frame and <code>t</code>. With no state, it can be tested at any <code>t</code>.</p>
+    </div>
+    <div class="card">
+      <h3>An animation: add_animation</h3>
+<pre><code>class Blink : public marquee::Animation {
+ public:
+  void render(uint32_t ms, marquee::Canvas&amp; out) override {
+    out.clear(ms / 500 % 2 ? marquee::colors::white
+                           : marquee::colors::black);
+  }
+};
+marquee::add_animation({"blink",
+    [] { return std::unique_ptr&lt;marquee::Animation&gt;(new Blink); },
+    3000});
+<span class="c">// {anim:blink} for 3 s, {anim:blink:5s} for 5</span></code></pre>
+      <p>Keeps state between frames. <code>begin(geometry, seed)</code> runs first; <code>natural_ms()</code> can say how long one run takes on this display.</p>
+    </div>
+  </div>
+</section>
+
+<section id="frame">
+  <div class="intro">
+    <div class="eyebrow">What the player does</div>
+    <h2>From play() to done()</h2>
+  </div>
+  <ol class="steps">
+    <li><b><code>play(markup, now)</code></b> parses the text with the player's <code>defaults()</code> and its tags, then finds each character's glyph once, through the font chain.</li>
+    <li><b>Each section in turn.</b> Text is cut into pages (<code>paginate</code>) that fill every line, or laid out as a strip with its <code>ScrollPlan</code>; <code>{mode:roll}</code> lays it out as lines that move up. An <code>{anim}</code> section makes a fresh animation and calls its <code>begin()</code>.</li>
+    <li><b>Enter, then hold or run.</b> Each page, or the scroll, comes in through its transition: from the frozen last frame to the new one, drawn fresh every frame. A page then holds for <code>{hold}</code>, or for its reading time at the section's speed. A scroll runs to its end, stopping at each <code>{pause}</code>.</li>
+    <li><b><code>update(now, canvas)</code></b> draws the frame for that moment. Any frame rate works, and any jump in time: a frame depends only on its time.</li>
+    <li><b><code>done()</code></b> turns true after the last section; the last frame stays up until the next <code>play()</code>. <code>skip(now)</code> ends the current section early.</li>
+  </ol>
+</section>
+
+<section id="next">
+  <div class="intro">
+    <div class="eyebrow">Not built yet</div>
+    <h2>Ideas, not code</h2>
+    <p>None of these exist. They are the gaps this map shows.</p>
+  </div>
+  <ul class="tight">
+    <li><span class="pill">profile</span> A <code>Display</code> struct with the geometry, base font, colour setting and defaults together. The preview's display table and the firmware's <code>sign::geometry()</code> and <code>sign::tiling()</code> each put these together by hand today.</li>
+    <li><span class="pill">styles</span> Named styles a display defines and messages use, such as <code>{style:alert}</code>. That would be a theme in the markup's own terms. Custom tags can't do it now, because their output is plain text.</li>
+    <li><span class="pill">example</span> An Arduino sketch in <code>examples/</code> with a minimal driver, such as FastLED for RGB-message-block, so there is an embedded example besides the private firmware.</li>
+    <li><span class="pill">reference</span> A reference generated from the header comments.</li>
+  </ul>
+</section>
+
+<section id="docs">
+  <div class="intro">
+    <div class="eyebrow">Other docs</div>
+    <h2>Where else to read</h2>
+  </div>
+  <ul class="tight">
+    <li><b><a href="https://github.com/PixelTheater/marquee/tree/main/src/marquee">The headers</a></b>, the reference. Each header in <code>src/marquee/</code> opens with what it is for, and each public type and function has a comment.</li>
+    <li><b><a href="https://github.com/PixelTheater/marquee#readme">README</a></b>: installing, a usage example, the display geometries, levels and brightness, long and multi-line displays, every markup tag, the transitions, animations and fonts, and where the code came from.</li>
+    <li><b><a href="./">The overview</a></b>: a GIF of every display, mode, transition, effect and animation, zones and the board test patterns, the font specimens and a type tester.</li>
+    <li><b><a href="https://github.com/PixelTheater/marquee/tree/main/test/test_marquee">The tests</a></b>: 72 cases, the most exact statement of behaviour (scroll timing, wrapping, fallbacks, tiling, duties).</li>
+    <li><b><a href="https://github.com/PixelTheater/marquee/blob/main/CHANGELOG.md">CHANGELOG</a></b>: what changed in each version. <b><a href="https://github.com/PixelTheater/marquee/blob/main/AGENTS.md">AGENTS.md</a></b>: the rules for changing the library.</li>
+  </ul>
+</section>
+
+<footer>
+  <span>Written from the headers of marquee 0.1.1 and the RP2354 firmware's <code>src/sign/duty.cpp</code>, December 2026. The examples were compiled with <code>-Wall -Wextra -Wpedantic</code> and run against the library. Nothing here has run on a sign's boards yet.</span>
+  <span>The feature tour, with GIFs and font specimens, is <a href="./">the overview</a>. This page is <code>docs/api.html</code> in the repo.</span>
+</footer>
+
+</div>
+
+</body>
+</html>

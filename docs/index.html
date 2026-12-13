@@ -62,6 +62,10 @@ pre { margin: 0; background: var(--code-bg); border-radius: 8px; padding: 1rem 1
 .hero .lede { font-size: var(--step-1); max-width: 54ch; line-height: 1.5; }
 .facts { display: flex; flex-wrap: wrap; gap: 0.5rem 1.25rem; color: var(--muted); font-size: 0.9rem; }
 .facts span b { color: var(--fg); font-weight: 600; font-variant-numeric: tabular-nums; }
+nav.site { display: flex; flex-wrap: wrap; gap: 0.25rem 1.25rem; margin-bottom: 2rem; font-family: var(--font-mono); font-size: 0.85rem; }
+nav.site a { color: var(--muted); text-decoration: none; }
+nav.site a:hover { color: var(--accent); }
+nav.site a[aria-current="page"] { color: var(--fg); font-weight: 500; }
 nav.toc { display: flex; flex-wrap: wrap; gap: 0.4rem; }
 nav.toc a { text-decoration: none; color: var(--fg); border: 1px solid var(--line); border-radius: 999px; padding: 0.2rem 0.75rem; font-size: 0.85rem; background: var(--surface); }
 nav.toc a:hover { border-color: var(--accent); color: var(--accent); }
@@ -124,6 +128,8 @@ html { scroll-behavior: smooth; }
 
 <div class="wrap">
 
+<nav class="site" aria-label="Site"><a href="./" aria-current="page">Overview</a><a href="api.html">API guide</a><a href="https://github.com/PixelTheater/marquee">GitHub</a><a href="https://github.com/PixelTheater/marquee/releases/latest">Releases</a></nav>
+
 <header class="hero">
   <div class="eyebrow">PixelTheater · shared library · C++17 · MIT</div>
   <h1>marquee</h1>
@@ -133,10 +139,10 @@ html { scroll-behavior: smooth; }
     <figcaption><span>Two 5×7 modules on the Pico carrier, 18 cells: <code>{tr:flip}</code>, then <code>{tr:type}</code>, then <code>{tr:slide-up}</code> with <code>{fx:sparkle}</code>.</span></figcaption>
   </figure>
   <div class="facts">
-    <span><b>5</b> fonts</span><span><b>10</b> transitions</span><span><b>5</b> effects</span><span><b>9</b> animations</span><span><b>4</b> ways to show text</span><span><b>70</b> tests passing</span>
+    <span><b>5</b> fonts</span><span><b>10</b> transitions</span><span><b>5</b> effects</span><span><b>9</b> animations</span><span><b>4</b> ways to show text</span><span><b>72</b> tests passing</span>
   </div>
   <nav class="toc" aria-label="Sections">
-    <a href="#how">How it fits</a><a href="#displays">Displays</a><a href="#lines">Lines and boards</a><a href="#fonts">Fonts</a><a href="#markup">Markup</a><a href="#modes">Modes</a><a href="#transitions">Transitions</a><a href="#effects">Effects</a><a href="#levels">Levels</a><a href="#animations">Animations</a><a href="#sign">The RP2354 sign</a><a href="#origins">Where it came from</a>
+    <a href="#how">How it fits</a><a href="#displays">Displays</a><a href="#lines">Lines and boards</a><a href="#fonts">Fonts</a><a href="#markup">Markup</a><a href="#modes">Modes</a><a href="#transitions">Transitions</a><a href="#effects">Effects</a><a href="#levels">Levels</a><a href="#animations">Animations</a><a href="#sign">The RP2354 sign</a><a href="#origins">Where it came from</a><a href="api.html">API guide →</a>
   </nav>
 </header>
 
@@ -463,11 +469,11 @@ leds[i] = CRGB(d.r, d.g, d.b);       // leave FastLED's own brightness at 255</c
     <div>
       <h3>Repos and commands</h3>
       <ul class="tight">
-        <li><code>marquee</code>: the library, MIT.</li>
+        <li><a href="https://github.com/PixelTheater/marquee"><code>PixelTheater/marquee</code></a>: the library, MIT. The <a href="api.html">API guide</a> maps how it is put together.</li>
         <li><code>rp2354-message-sign-fw</code>: the sign firmware, not yet published.</li>
         <li><code>pio test -e native</code> in either repo runs its tests.</li>
         <li><code>pio run -e preview</code> in marquee builds the preview: <code>program --display sign2 --out x.gif "markup"</code>, or <code>--ansi</code> to watch it in the terminal.</li>
-        <li><code>docs/build.sh</code> in marquee rebuilds this page's GIFs and font data.</li>
+        <li><code>docs/build.sh</code> in marquee rebuilds this page's GIFs and font data. GitHub Actions runs it and publishes this site on every push to <code>main</code>.</li>
       </ul>
     </div>
   </div>

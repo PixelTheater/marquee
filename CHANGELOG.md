@@ -5,6 +5,11 @@ the major version is 0, a minor version may change the API.
 
 ## [Unreleased]
 
+### Added
+- The docs site, https://pixeltheater.github.io/marquee/: the overview and the API guide (`docs/api.html`).
+  GitHub Actions builds it and publishes it on every push to `main`, and runs the tests on every pull request.
+- README: links to the site, and some of its GIFs.
+
 ## [0.1.1] - 2026-12-12
 
 ### Added

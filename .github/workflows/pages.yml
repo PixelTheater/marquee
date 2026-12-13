@@ -1,0 +1,53 @@
+# The docs site, https://pixeltheater.github.io/marquee/: docs/index.html (the overview), docs/api.html (the
+# API guide), and the GIFs and font data that docs/build.sh makes from the library through the desktop preview.
+# Pull requests build it and run the tests; a push to main also publishes it.
+name: pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.x"
+      - name: Install PlatformIO
+        run: pip install platformio
+      - name: Tests
+        run: pio test -e native
+      - name: GIFs and font data
+        run: docs/build.sh
+      - name: Collect the site
+        run: |
+          mkdir -p _site
+          cp docs/index.html docs/api.html docs/fonts.js _site/
+          cp -r docs/gifs _site/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: _site
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5
